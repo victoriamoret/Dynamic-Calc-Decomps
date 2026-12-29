@@ -3,6 +3,41 @@
 # Dynamic Calc
 A showdown calculator fork with dynamic data source loading and expanded features for nuzlockes
 
+## Radical Red additions (this fork)
+A fork of [hzla/Dynamic-Calc-Decomps](https://github.com/hzla/Dynamic-Calc-Decomps) with extra help for **Radical Red 4.1, normal mode**. Other games keep working as in the original.
+
+**[Open the Radical Red calculator](https://victoriamoret.github.io/Dynamic-Calc-Decomps/?data=ced457ba9aa55731616c&dmgGen=8&gen=8&types=6&evs=0&view=calculator)**
+
+### Pokémon details
+- Weaknesses, resistances and immunities on both your Pokémon and the opponent's
+- Types on the enemy team overview cards
+- Tooltips that explain moves, abilities and held items
+
+### Moves and abilities
+- The move dropdown suggests the moves a Pokémon can learn: level-up, TM, tutor and egg moves
+- TM tooltips say where the TM is found, and moves whose TM you own are marked once your save is loaded
+- The ability dropdown suggests the abilities a Pokémon can have, including randomised abilities worked out from your save
+- Randomised learnsets are supported too, but not yet tested on a real save that uses them
+- In the classic look, move rows show the type colour, type label and damage, like the Gen 5 look
+
+### Weather and terrain
+- The page background follows the active weather, terrain and gravity
+- Terrain abilities such as Electric Surge set their terrain on your side too
+- Switching your Pokémon clears what its ability set. Weather and terrain you clicked stay until you remove them
+
+### Fixes
+- Missing Pokémon and item pictures filled in
+- Damage percentages no longer lose a zero in narrow windows (130% was shown as 13%)
+- The original site's analytics are removed
+
+### Good to know
+- Opponents' abilities come from the standard trainer data, not from a randomised save
+- Your save is read in your browser
+
+### Credits
+- Calculator by [hzla](https://github.com/hzla/Dynamic-Calc-Decomps)
+- Move, ability, item and TM data and some pictures from the [Radical Red Pokédex](https://github.com/JwowSquared/Radical-Red-Pokedex) by JwowSquared
+
 ## Features for Nuzlockers
   
 ### Imported Set Preview
