@@ -23,6 +23,7 @@ A fork of [hzla/Dynamic-Calc-Decomps](https://github.com/hzla/Dynamic-Calc-Decom
 
 ### Weather and terrain
 - The page background follows the active weather, terrain and gravity. With weather and terrain together, the page is split diagonally
+- Each terrain has its own pattern, and labels in the corners name the active weather and terrain
 - Terrain abilities such as Electric Surge set their terrain on your side too
 - Switching your Pokémon clears what its ability set. Weather and terrain you clicked stay until you remove them
 

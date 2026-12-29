@@ -54,10 +54,10 @@ function loadCalcAssets() {
             "save_constants/radical_red_dex_ability_constants.js?1eae6087",
             "save_constants/radical_red_item_constants.js?a17acd45",
             "save_constants/radical_red_randomizer_constants.js?0768dd70",
-            "save_constants/radical_red_ability_names.js?rr-helper27",
-            "savereader_radicalred.js?rr-helper27")
+            "save_constants/radical_red_ability_names.js?rr-helper29",
+            "savereader_radicalred.js?rr-helper29")
         // Radical Red helper: weaknesses, tooltips, and learnable move / ability suggestions.
-        scripts.push("./js/data/rr_dex.js?rr-helper27", "./js/calc_ui/rr_helper.js?rr-helper27")
+        scripts.push("./js/data/rr_dex.js?rr-helper29", "./js/calc_ui/rr_helper.js?rr-helper29")
     }
     if (dynamic || base === "null") {
         reader("save_constants/null_constants.js?null-za", "save_constants/null125_constants.js?125",

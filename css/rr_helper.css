@@ -170,7 +170,7 @@ html::before {
 }
 
 html::after {
-    background: var(--rr-gravity, none), var(--rr-terrain, none);
+    background: var(--rr-gravity, none), var(--rr-terrain-art, none), var(--rr-terrain, none);
 }
 
 html[data-rr-weather="sun"]::before {
@@ -219,34 +219,82 @@ html[data-rr-weather="strong-winds"]::before {
 }
 
 html[data-rr-terrain="electric"]::after {
+    --rr-terrain-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='130' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='rgb(255,236,90)' stroke-opacity='.5' stroke-width='3'%3E%3Cpath d='M34 8 20 34h14L22 62'/%3E%3Cpath d='M94 72 80 98h14L82 126'/%3E%3C/g%3E%3C/svg%3E");
     --rr-terrain-flat: linear-gradient(rgba(240, 205, 30, 0.42) 0 0);
     --rr-terrain: linear-gradient(to top, rgba(240, 205, 30, 0.55), rgba(220, 180, 20, 0.14) 75%, rgba(220, 180, 20, 0.08));
 }
 
 html[data-rr-terrain="grassy"]::after {
+    --rr-terrain-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='70' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='rgb(150,235,120)' stroke-opacity='.42' stroke-width='3'%3E%3Cpath d='M18 32Q17 18 9 10M20 32Q20 14 22 4M22 32Q24 20 32 13'/%3E%3Cpath d='M73 67Q72 53 64 45M75 67Q75 49 77 39M77 67Q79 55 87 48'/%3E%3C/g%3E%3C/svg%3E");
     --rr-terrain-flat: linear-gradient(rgba(70, 180, 60, 0.42) 0 0);
     --rr-terrain: linear-gradient(to top, rgba(70, 180, 60, 0.55), rgba(60, 150, 50, 0.18) 75%, rgba(60, 150, 50, 0.1));
 }
 
 html[data-rr-terrain="misty"]::after {
+    --rr-terrain-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='90' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='rgb(255,215,238)' stroke-linecap='butt'%3E%3Cpath stroke-opacity='.2' stroke-width='14' d='M0 24Q50 6 100 24T200 24'/%3E%3Cpath stroke-opacity='.12' stroke-width='9' d='M0 68Q50 84 100 68T200 68'/%3E%3C/g%3E%3C/svg%3E");
     --rr-terrain-flat: linear-gradient(rgba(240, 150, 200, 0.42) 0 0);
     --rr-terrain: linear-gradient(to top, rgba(240, 150, 200, 0.55), rgba(220, 130, 185, 0.18) 75%, rgba(220, 130, 185, 0.1));
 }
 
 html[data-rr-terrain="psychic"]::after {
+    --rr-terrain-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='rgb(225,160,255)' stroke-width='2.5'%3E%3Cg stroke-opacity='.42'%3E%3Ccircle cx='40' cy='40' r='8'/%3E%3Ccircle cx='40' cy='40' r='19'/%3E%3Ccircle cx='40' cy='40' r='30'/%3E%3C/g%3E%3Cg stroke-opacity='.3'%3E%3Ccircle cx='112' cy='112' r='7'/%3E%3Ccircle cx='112' cy='112' r='17'/%3E%3Ccircle cx='112' cy='112' r='27'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
     --rr-terrain-flat: linear-gradient(rgba(165, 65, 225, 0.45) 0 0);
     --rr-terrain: linear-gradient(to top, rgba(165, 65, 225, 0.6), rgba(140, 60, 200, 0.2) 75%, rgba(140, 60, 200, 0.12));
 }
 
-/* Both at once: weather gets the top left half of the page and terrain the bottom right, with a sharp edge between. */
+/* Both at once: weather gets the top left half of the page and terrain the bottom right, with a bright line between:
+   towards a corner, a gradient's middle runs exactly through the two other corners. Each half draws its side of it. */
 html[data-rr-weather][data-rr-terrain]::before {
-    background: var(--rr-gravity, none), var(--rr-weather);
+    background: linear-gradient(to bottom right, transparent calc(50% - 2px), rgba(255, 255, 255, 0.85) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 2px)),
+        var(--rr-gravity, none), var(--rr-weather);
     clip-path: polygon(0 0, 100% 0, 0 100%);
 }
 
 html[data-rr-weather][data-rr-terrain]::after {
-    background: var(--rr-gravity, none), var(--rr-terrain-flat);
+    background: linear-gradient(to bottom right, transparent calc(50% - 2px), rgba(255, 255, 255, 0.85) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 2px)),
+        var(--rr-gravity, none), var(--rr-terrain-art), var(--rr-terrain-flat);
     clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+/* These have no panel behind them, so the line would cross the numbers like a strikethrough. */
+html[data-rr-weather][data-rr-terrain]:not(.gen5ui) :is(.resultDamage, .main-result-group) {
+    text-shadow: 0 0 3px #111, 0 0 3px #111, 0 0 5px #111, 0 0 5px #111, 0 0 7px #111;
+}
+
+/* The names of the weather and terrain, in the corners of their halves. */
+.rr-field-label {
+    position: fixed;
+    z-index: 60;
+    padding: 2px 10px;
+    background: rgba(20, 20, 20, 0.85);
+    color: #fff;
+    font: bold 12px/18px Verdana, sans-serif;
+    pointer-events: none;
+}
+
+.rr-field-label:empty {
+    display: none;
+}
+
+#rr-weather-label {
+    top: 0;
+    left: 0;
+    border-bottom-right-radius: 6px;
+}
+
+#rr-terrain-label {
+    right: 0;
+    bottom: 0;
+    border-top-left-radius: 6px;
+}
+
+/* The results stay at the top of narrow screens. */
+@media (max-width: 960px) {
+    #rr-weather-label {
+        top: auto;
+        bottom: 0;
+        border-radius: 0 6px 0 0;
+    }
 }
 
 html[data-rr-gravity]::before,

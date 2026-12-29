@@ -485,6 +485,9 @@
         scheduleUpdate();
     }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
+    var fieldLabels = $("<div id='rr-weather-label' class='rr-field-label'></div><div id='rr-terrain-label' class='rr-field-label'></div>")
+        .appendTo(document.body);
+
     // The page background follows these (css/rr_helper.css).
     function updateField() {
         var weather = document.querySelector("input[name='weather']:checked");
@@ -501,6 +504,9 @@
             else if (document.documentElement.getAttribute(attribute) !== state[name]) {
                 document.documentElement.setAttribute(attribute, state[name]);
             }
+        });
+        [state.weather && weather.value, state.terrain && terrain.value + " Terrain"].forEach(function (text, i) {
+            if (fieldLabels[i].textContent !== (text || "")) fieldLabels[i].textContent = text || "";
         });
     }
 
@@ -737,7 +743,7 @@
     });
 
     // ---------- Wiring ----------
-    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper27'>").appendTo(document.head);
+    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper29'>").appendTo(document.head);
     $(document)
         .on("select2-opening", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { prepareList(this); })
         .on("select2-open", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { finishList(this); })
