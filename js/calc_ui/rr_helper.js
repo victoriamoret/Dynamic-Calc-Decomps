@@ -185,13 +185,13 @@
     var KO_SHARE = 0.9; // of the HP the target has left, on the highest roll
 
     // Builds the move as picking it in the list would (showMoveExtras in shared_controls.js).
-    function buildMove(panel, name, pokemon) {
+    function buildMove(panel, name, pokemon, hits) {
         var data = moves[name];
         var overrides = { basePower: data.bp, type: data.type };
         if (data.category) overrides.category = data.category;
         return new calc.Move(gen, name, {
             ability: pokemon.ability, item: pokemon.item, species: pokemon.name, isCrit: Boolean(data.willCrit),
-            hits: getDefaultMoveHitsForPoke(panel, Object.assign({ name: name }, data)), overrides: overrides
+            hits: hits || getDefaultMoveHitsForPoke(panel, Object.assign({ name: name }, data)), overrides: overrides
         });
     }
 
@@ -603,13 +603,101 @@
         }).join("") + "</div>";
     }
 
+    var ABILITY_WEATHER = {
+        "Drought": "Sun", "Orichalcum Pulse": "Sun", "Drizzle": "Rain", "Sand Stream": "Sand", "Snow Warning": "Snow",
+        "Desolate Land": "Harsh Sunshine", "Primordial Sea": "Heavy Rain", "Delta Stream": "Strong Winds"
+    };
+    var ABILITY_TERRAIN = {
+        "Electric Surge": "Electric", "Hadron Engine": "Electric", "Grassy Surge": "Grassy", "Misty Surge": "Misty",
+        "Psychic Surge": "Psychic"
+    };
+
+    // The field once a Pokémon with this ability replaces the opponent (detectAutoWeather in shared_controls.js).
+    function fieldAgainst(ability) {
+        var field = createField();
+        if (ABILITY_WEATHER[ability]) field.weather = ABILITY_WEATHER[ability];
+        if (ABILITY_TERRAIN[ability]) field.terrain = ABILITY_TERRAIN[ability];
+        else if (field.terrain && field.terrain === lastAutoTerrain[1]) { // the opponent's now, so it leaves with them
+            var next = lastAutoTerrain[0] || lastManualTerrain;
+            field.terrain = next === "No terrain" ? "" : next;
+        }
+        return field;
+    }
+
+    // Damage between your Pokémon and one of the opponent's: [your four results, their four results], or null.
+    function damageAgainst(setId) {
+        if (!damageResults) return null;
+        var opponent = findOpponent(setId);
+        if (setId === $("#p2 input.set-selector").val()) return damageResults;
+        var foe = createPokemon(setId);
+        // Some trainers' abilities are misspelled; the opponent's panel then uses the species' own.
+        var listed = Array.from($("#p2 select.ability")[0].options).some(function (option) { return option.value === foe.ability; });
+        if (!listed && opponent.mon.abilities) foe.ability = opponent.mon.abilities[0] || foe.ability;
+        var field = fieldAgainst(foe.ability);
+        // The rest is what the opponent's panel would start with: its "ability active" box stays as it is, an ability like
+        // Protosynthesis is on when its item or field is (autosetQP), and so is an orb's status.
+        foe.abilityOn = foe.ability === "Imposter" || foe.ability !== "Electromorphosis" && $("#p2 .abilityToggle:not([data-effect-index])").is(":checked");
+        if (foe.ability === "Protosynthesis" && (foe.item === "Booster Energy" || field.weather === "Sun") ||
+            foe.ability === "Quark Drive" && (foe.item === "Booster Energy" || field.terrain === "Electric")) {
+            foe.boostedStat = "auto";
+        }
+        if (foe.item === "Toxic Orb") foe.status = "tox";
+        else if (foe.item === "Flame Orb" && foe.ability !== "Water Veil") foe.status = "brn";
+        // The number of hits is read from a panel, so this stands in for theirs.
+        var panel = $("<div id='p2'><input class='ability'><input class='item'></div>");
+        panel.find(".ability").val(foe.ability);
+        panel.find(".item").val(foe.item);
+        foe.moves = [0, 1, 2, 3].map(function (i) {
+            var name = normalizeMoveNameForCalc(opponent.set.moves[i]);
+            // Its type follows from the IVs, whatever the trainer data says.
+            if (/^Hidden Power ./.test(name)) name = "Hidden Power " + calc.Stats.getHiddenPower(GENERATION, foe.ivs, true).type;
+            // Population Bomb starts at one hit there, as each further hit can miss.
+            var data = moves[name];
+            return buildMove(panel, name, foe, data.multiaccuracy && Array.isArray(data.multihit) ? data.multihit[0] : 0);
+        });
+        var mine = createPokemon($("#p1"));
+        applyActiveImposterTransforms(mine, foe);
+        var theirField = field.clone().swap();
+        var target = getDefensiveMoveTypeOverridePokemon(mine, $("#p1"));
+        return [
+            mine.moves.map(function (move) { return calc.calculate(settings.damageGen, mine, foe, move, field); }),
+            foe.moves.map(function (move) { return calc.calculate(settings.damageGen, foe, target, move, theirField); })
+        ];
+    }
+
+    function damageColumn(title, results) {
+        var rows = results.map(function (result) {
+            var name = result.move.originalName || result.move.name;
+            if (name === "(No Move)") return "";
+            var most = getMaximumResultDamage(result);
+            var hp = result.defender.curHP();
+            var least = most && result.range()[0] * (most / result.range()[1]);
+            var ko = !most ? "" : least >= hp ? " class='rr-ko'" : most >= hp ? " class='rr-maybe-ko'" : "";
+            return "<span>" + escapeHtml(name) + "</span><b" + ko + ">" +
+                (most ? escapeHtml(result.moveDesc("%").replace(/\s*\(.*/, "")) : "\u2013") + "</b>";
+        }).join("");
+        return "<div><div class='rr-tip-side'>" + escapeHtml(title) + "</div><div class='rr-tip-moves'>" + rows + "</div></div>";
+    }
+
+    function damagePreview(setId, name) {
+        try {
+            var results = damageAgainst(setId);
+            if (!results) return "";
+            return "<div class='rr-tip-duel'>" + damageColumn(results[0][0].attacker.name, results[0]) +
+                damageColumn(name, results[1]) + "</div>";
+        } catch (error) {
+            console.warn("Could not work out the damage for the tooltip", error);
+            return "";
+        }
+    }
+
     function opponentTip(setId) {
         var opponent = findOpponent(setId);
         if (!opponent) return "";
         var name = opponent.name, set = opponent.set, mon = opponent.mon;
         return "<div class='rr-tip-title'>" + escapeHtml(name) + mon.types.filter(Boolean).map(function (type) { return typeChip(type); }).join("") + "</div>" +
             "<div class='rr-tip-facts'>" + escapeHtml([set.ability, set.item].filter(Boolean).join(" · ")) + "</div>" +
-            matchupRows(matchups(mon.types, set.ability, set.item));
+            matchupRows(matchups(mon.types, set.ability, set.item)) + damagePreview(setId, name);
     }
 
     // Returns {element, html} for whatever the pointer is on, or null.
@@ -743,7 +831,7 @@
     });
 
     // ---------- Wiring ----------
-    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper31'>").appendTo(document.head);
+    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper39'>").appendTo(document.head);
     $(document)
         .on("select2-opening", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { prepareList(this); })
         .on("select2-open", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { finishList(this); })
@@ -763,6 +851,7 @@
         possibleAbilities: possibleAbilities,
         matchups: matchups,
         possibleKos: possibleKos,
+        damageAgainst: damageAgainst,
         pictureFor: pictureFor,
         cardTypes: cardTypes
     };

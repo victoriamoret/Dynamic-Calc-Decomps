@@ -4056,6 +4056,20 @@ function cloneMoveForImposter(move) {
 	return move && typeof move.clone === "function" ? move.clone() : move;
 }
 
+// Types, weight and ability of the Pokémon it turns into. They go on the species too, as clone() builds from that.
+function copyImposterIdentity(pokemon, target) {
+	pokemon.types = target.types.slice();
+	pokemon.weightkg = target.weightkg;
+	pokemon.species.types = target.types.slice();
+	pokemon.species.weightkg = target.weightkg;
+	pokemon.ability = target.ability;
+	// An ability that acts on entry acts again for the copy; one that was set off in battle, like Flash Fire, doesn't.
+	pokemon.abilityOn = target.abilityOn &&
+		["Intimidate", "Download", "Intrepid Sword", "Dauntless Shield"].includes(target.ability);
+	// The boost of Protosynthesis and Quark Drive carries over from the field, but not from the target's Booster Energy.
+	pokemon.boostedStat = target.item === "Booster Energy" ? undefined : target.boostedStat;
+}
+
 function applyImposterTransform(pokemon, target) {
 	if (!isActiveImposterPokemon(pokemon) || !target) {
 		return pokemon;
@@ -4079,6 +4093,8 @@ function applyImposterTransform(pokemon, target) {
 		if (pokemon.rawStats && target.rawStats) pokemon.rawStats[stat] = target.rawStats[stat];
 		if (pokemon.stats && target.stats) pokemon.stats[stat] = target.stats[stat];
 	}
+
+	if (typeof baseGame !== "undefined" && baseGame === "rad_red") copyImposterIdentity(pokemon, target);
 
 	pokemon.imposterTarget = target.name;
 	pokemon.preserveTransformedStatsOnClone = true;

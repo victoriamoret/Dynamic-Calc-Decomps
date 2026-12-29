@@ -87,6 +87,36 @@
     color: #bdbdbd;
 }
 
+/* Damage both ways, in the tooltip of an opponent's Pokémon. */
+#rr-tip:has(.rr-tip-duel) {
+    max-width: min(460px, calc(100vw - 16px));
+}
+
+.rr-tip-duel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    margin-top: 7px;
+    padding-top: 6px;
+    border-top: 1px solid #444;
+}
+
+.rr-tip-side {
+    margin-bottom: 2px;
+    color: #bdbdbd;
+}
+
+.rr-tip-moves {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 1px 10px;
+    white-space: nowrap;
+}
+
+.rr-tip-moves b { text-align: right; }
+.rr-ko { color: #ff8a80; }
+.rr-maybe-ko { color: #ffcc80; }
+
 .rr-tip-where {
     display: flex;
     gap: 8px;
