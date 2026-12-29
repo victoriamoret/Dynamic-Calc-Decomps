@@ -231,7 +231,7 @@ html[data-rr-terrain="grassy"]::after {
 }
 
 html[data-rr-terrain="misty"]::after {
-    --rr-terrain-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='90' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='rgb(255,215,238)' stroke-linecap='butt'%3E%3Cpath stroke-opacity='.2' stroke-width='14' d='M0 24Q50 6 100 24T200 24'/%3E%3Cpath stroke-opacity='.12' stroke-width='9' d='M0 68Q50 84 100 68T200 68'/%3E%3C/g%3E%3C/svg%3E");
+    --rr-terrain-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='165' height='145' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(42 38) rotate(-12)'%3E%3Cg fill='rgb(255,215,240)' fill-opacity='.2' stroke='rgb(255,225,245)' stroke-opacity='.42' stroke-width='1.5'%3E%3Cpath d='M-2 0C-8-20-30-24-29-9C-28 2-12 4-2 2Z'/%3E%3Cpath d='M-2 3C-14 4-23 12-17 19C-11 24-4 13-2 5Z'/%3E%3Cg transform='scale(-1 1)'%3E%3Cpath d='M-2 0C-8-20-30-24-29-9C-28 2-12 4-2 2Z'/%3E%3Cpath d='M-2 3C-14 4-23 12-17 19C-11 24-4 13-2 5Z'/%3E%3C/g%3E%3C/g%3E%3Cg fill='rgb(255,240,250)' fill-opacity='.45'%3E%3Ccircle cy='-9' r='4.5'/%3E%3Cpath d='M0-4 5 13H-5Z'/%3E%3C/g%3E%3Cpath d='M-2 13V20M2 13V20' stroke='rgb(255,240,250)' stroke-opacity='.45' stroke-width='1.6'/%3E%3C/g%3E%3Cg transform='translate(122 104) rotate(14) scale(.85)'%3E%3Cg fill='rgb(255,215,240)' fill-opacity='.2' stroke='rgb(255,225,245)' stroke-opacity='.42' stroke-width='1.5'%3E%3Cpath d='M-2 0C-8-20-30-24-29-9C-28 2-12 4-2 2Z'/%3E%3Cpath d='M-2 3C-14 4-23 12-17 19C-11 24-4 13-2 5Z'/%3E%3Cg transform='scale(-1 1)'%3E%3Cpath d='M-2 0C-8-20-30-24-29-9C-28 2-12 4-2 2Z'/%3E%3Cpath d='M-2 3C-14 4-23 12-17 19C-11 24-4 13-2 5Z'/%3E%3C/g%3E%3C/g%3E%3Cg fill='rgb(255,240,250)' fill-opacity='.45'%3E%3Ccircle cy='-9' r='4.5'/%3E%3Cpath d='M0-4 5 13H-5Z'/%3E%3C/g%3E%3Cpath d='M-2 13V20M2 13V20' stroke='rgb(255,240,250)' stroke-opacity='.45' stroke-width='1.6'/%3E%3C/g%3E%3Cpath transform='translate(112 30) scale(1)' d='M0-6Q1-1 6 0Q1 1 0 6Q-1 1-6 0Q-1-1 0-6Z' fill='rgb(255,240,250)' fill-opacity='.35'/%3E%3Cpath transform='translate(136 48) scale(0.6)' d='M0-6Q1-1 6 0Q1 1 0 6Q-1 1-6 0Q-1-1 0-6Z' fill='rgb(255,240,250)' fill-opacity='.35'/%3E%3Cpath transform='translate(30 104) scale(0.9)' d='M0-6Q1-1 6 0Q1 1 0 6Q-1 1-6 0Q-1-1 0-6Z' fill='rgb(255,240,250)' fill-opacity='.35'/%3E%3Cpath transform='translate(56 124) scale(0.55)' d='M0-6Q1-1 6 0Q1 1 0 6Q-1 1-6 0Q-1-1 0-6Z' fill='rgb(255,240,250)' fill-opacity='.35'/%3E%3C/svg%3E");
     --rr-terrain-flat: linear-gradient(rgba(240, 150, 200, 0.42) 0 0);
     --rr-terrain: linear-gradient(to top, rgba(240, 150, 200, 0.55), rgba(220, 130, 185, 0.18) 75%, rgba(220, 130, 185, 0.1));
 }
@@ -256,8 +256,8 @@ html[data-rr-weather][data-rr-terrain]::after {
     clip-path: polygon(100% 0, 100% 100%, 0 100%);
 }
 
-/* These have no panel behind them, so the line would cross the numbers like a strikethrough. */
-html[data-rr-weather][data-rr-terrain]:not(.gen5ui) :is(.resultDamage, .main-result-group) {
+/* These have no panel behind them, so the dividing line and the terrain patterns run right behind the numbers. */
+html[data-rr-terrain]:not(.gen5ui) :is(.resultDamage, .main-result-group) {
     text-shadow: 0 0 3px #111, 0 0 3px #111, 0 0 5px #111, 0 0 5px #111, 0 0 7px #111;
 }
 

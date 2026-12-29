@@ -743,7 +743,7 @@
     });
 
     // ---------- Wiring ----------
-    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper29'>").appendTo(document.head);
+    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper31'>").appendTo(document.head);
     $(document)
         .on("select2-opening", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { prepareList(this); })
         .on("select2-open", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { finishList(this); })
