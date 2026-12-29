@@ -101,6 +101,11 @@
     border-top: 1px solid #444;
 }
 
+.rr-copy {
+    font-size: 0.9em;
+    opacity: 0.75;
+}
+
 .rr-tip-side {
     margin-bottom: 2px;
     color: #bdbdbd;

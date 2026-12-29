@@ -13,7 +13,7 @@ A fork of [hzla/Dynamic-Calc-Decomps](https://github.com/hzla/Dynamic-Calc-Decom
 - Types on the enemy team overview cards
 - Tooltips that explain moves, abilities and held items
 - Hovering an opponent's team card also shows the damage both ways against your current Pokémon, without switching
-- Imposter also copies the target's types, weight and ability, not only its stats and moves
+- Imposter also copies the target's types, weight and ability, not only its stats and moves, and its weaknesses are shown accordingly
 
 ### Moves and abilities
 - The move dropdown suggests the moves a Pokémon can learn: level-up, TM, tutor and egg moves

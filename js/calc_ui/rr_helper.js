@@ -408,6 +408,28 @@
         }).join("");
     }
 
+    // Types and ability of the Pokémon in a panel; an active Imposter has those of the one it faces, named in "copied".
+    function defenderOf(panel) {
+        var own = {
+            types: [panel.find("select.type1").val(), panel.find("select.type2").val()],
+            ability: panel.find("select.ability").val()
+        };
+        var active = own.ability === "Imposter" && panel.find(".abilityToggle:not([data-effect-index])").is(":checked");
+        return active && copyOf(panel[0].id === "p1" ? $("#p2") : $("#p1")) || own;
+    }
+
+    function copyOf(panel) {
+        var species = panelSpecies(panel);
+        return species ? {
+            types: [panel.find("select.type1").val(), panel.find("select.type2").val()],
+            ability: panel.find("select.ability").val(), copied: species
+        } : null;
+    }
+
+    function copyNote(copied) {
+        return copied ? "<div class='rr-copy'>As " + escapeHtml(copied) + "</div>" : "";
+    }
+
     function updateWeaknesses(panel) {
         var box = panel.find(".rr-weaknesses");
         if (!box.length) box = $("<div class='rr-weaknesses'></div>");
@@ -416,8 +438,9 @@
         var anchor = document.documentElement.classList.contains("gen5ui") ? typeRow.closest(".info-group.top") : typeRow;
         if (box.prev()[0] !== anchor[0]) box.insertAfter(anchor);
         var species = panelSpecies(panel);
-        var rows = species ? matchupRows(matchups([panel.find("select.type1").val(), panel.find("select.type2").val()],
-            panel.find("select.ability").val(), panel.find("select.item").val())) : "";
+        var defender = defenderOf(panel);
+        var rows = species ? matchupRows(matchups(defender.types, defender.ability, panel.find("select.item").val())) : "";
+        if (rows) rows = copyNote(defender.copied) + rows;
         box.html(rows).prop("hidden", !rows);
     }
 
@@ -695,9 +718,10 @@
         var opponent = findOpponent(setId);
         if (!opponent) return "";
         var name = opponent.name, set = opponent.set, mon = opponent.mon;
-        return "<div class='rr-tip-title'>" + escapeHtml(name) + mon.types.filter(Boolean).map(function (type) { return typeChip(type); }).join("") + "</div>" +
+        var defender = set.ability === "Imposter" && copyOf($("#p1")) || { types: mon.types, ability: set.ability };
+        return "<div class='rr-tip-title'>" + escapeHtml(name) + defender.types.filter(Boolean).map(function (type) { return typeChip(type); }).join("") + "</div>" +
             "<div class='rr-tip-facts'>" + escapeHtml([set.ability, set.item].filter(Boolean).join(" · ")) + "</div>" +
-            matchupRows(matchups(mon.types, set.ability, set.item)) + damagePreview(setId, name);
+            copyNote(defender.copied) + matchupRows(matchups(defender.types, defender.ability, set.item)) + damagePreview(setId, name);
     }
 
     // Returns {element, html} for whatever the pointer is on, or null.
@@ -831,7 +855,7 @@
     });
 
     // ---------- Wiring ----------
-    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper39'>").appendTo(document.head);
+    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper40'>").appendTo(document.head);
     $(document)
         .on("select2-opening", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { prepareList(this); })
         .on("select2-open", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { finishList(this); })
