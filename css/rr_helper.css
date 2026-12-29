@@ -219,21 +219,37 @@ html[data-rr-weather="strong-winds"]::before {
 }
 
 html[data-rr-terrain="electric"]::after {
+    --rr-terrain-flat: linear-gradient(rgba(240, 205, 30, 0.42) 0 0);
     --rr-terrain: linear-gradient(to top, rgba(240, 205, 30, 0.55), rgba(220, 180, 20, 0.14) 75%, rgba(220, 180, 20, 0.08));
 }
 
 html[data-rr-terrain="grassy"]::after {
+    --rr-terrain-flat: linear-gradient(rgba(70, 180, 60, 0.42) 0 0);
     --rr-terrain: linear-gradient(to top, rgba(70, 180, 60, 0.55), rgba(60, 150, 50, 0.18) 75%, rgba(60, 150, 50, 0.1));
 }
 
 html[data-rr-terrain="misty"]::after {
+    --rr-terrain-flat: linear-gradient(rgba(240, 150, 200, 0.42) 0 0);
     --rr-terrain: linear-gradient(to top, rgba(240, 150, 200, 0.55), rgba(220, 130, 185, 0.18) 75%, rgba(220, 130, 185, 0.1));
 }
 
 html[data-rr-terrain="psychic"]::after {
+    --rr-terrain-flat: linear-gradient(rgba(165, 65, 225, 0.45) 0 0);
     --rr-terrain: linear-gradient(to top, rgba(165, 65, 225, 0.6), rgba(140, 60, 200, 0.2) 75%, rgba(140, 60, 200, 0.12));
 }
 
+/* Both at once: weather gets the top left half of the page and terrain the bottom right, with a sharp edge between. */
+html[data-rr-weather][data-rr-terrain]::before {
+    background: var(--rr-gravity, none), var(--rr-weather);
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+html[data-rr-weather][data-rr-terrain]::after {
+    background: var(--rr-gravity, none), var(--rr-terrain-flat);
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+html[data-rr-gravity]::before,
 html[data-rr-gravity]::after {
     --rr-gravity: radial-gradient(ellipse at center, transparent 35%, rgba(45, 15, 85, 0.75));
 }

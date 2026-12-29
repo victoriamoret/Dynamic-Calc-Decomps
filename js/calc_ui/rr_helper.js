@@ -181,7 +181,46 @@
         return found;
     }
 
+    // ---------- Possible one-hit KOs ----------
+    var KO_SHARE = 0.9; // of the HP the target has left, on the highest roll
+
+    // Builds the move as picking it in the list would (showMoveExtras in shared_controls.js).
+    function buildMove(panel, name, pokemon) {
+        var data = moves[name];
+        var overrides = { basePower: data.bp, type: data.type };
+        if (data.category) overrides.category = data.category;
+        return new calc.Move(gen, name, {
+            ability: pokemon.ability, item: pokemon.item, species: pokemon.name, isCrit: Boolean(data.willCrit),
+            hits: getDefaultMoveHitsForPoke(panel, Object.assign({ name: name }, data)), overrides: overrides
+        });
+    }
+
+    // [{name, damage}] of the given moves that could knock out the Pokémon on the other side, strongest first.
+    function possibleKos(panel, names) {
+        if (!damageResults) return [];
+        var side = panel.is("#p1") ? 0 : 1;
+        var pokemon = [createPokemon($("#p1")), createPokemon($("#p2"))];
+        var field = createField();
+        var hpLeft = pokemon[1 - side].curHP();
+        var found = [];
+        names = names.filter(function (name) { return moves[name] && moves[name].category !== "Status"; });
+        // The calculator works on four moves at a time.
+        for (var i = 0; i < names.length; i += 4) {
+            var four = [0, 1, 2, 3].map(function (n) { return names[i + n] || names[i]; });
+            pokemon[side].moves = four.map(function (name) { return buildMove(panel, name, pokemon[side]); });
+            var results = calculateAllMoves(settings.damageGen, pokemon[0], field, pokemon[1], field.clone().swap())[side];
+            names.slice(i, i + 4).forEach(function (name, n) {
+                var most = getMaximumResultDamage(results[n]);
+                if (most <= hpLeft * KO_SHARE) return;
+                found.push({ name: name, most: most, damage: results[n].moveDesc("%").replace(/\s*\(.*/, "") });
+            });
+        }
+        return found.sort(function (a, b) { return b.most - a.most; });
+    }
+
     // ---------- Dropdown suggestions ----------
+    var openKos = null; // worked out once each time a list opens, not on every letter typed in its search
+
     // select2 calls this with the options that match the search. Returns them with the suggestions grouped on top.
     function groupResults(select, results) {
         if (results.rrGrouped) return results;
@@ -212,9 +251,26 @@
             children.rrGrouped = true;
             return { text: title, children: children };
         }
+        var kos = [];
+        if (isMove && suggested.length) {
+            try {
+                var names = suggestions.map(function (suggestion) {
+                    var option = Array.from(select.options).find(function (o) { return key(o.value) === key(suggestion.name); });
+                    return option && option.value;
+                }).filter(Boolean);
+                openKos = openKos || possibleKos($(select).closest(".poke-info"), names);
+            } catch (error) {
+                console.warn("Could not work out the possible one-hit KOs", error);
+                openKos = [];
+            }
+            openKos.forEach(function (ko) {
+                var match = suggested.find(function (result) { return result.id === ko.name; });
+                if (match) kos.push(Object.assign({}, match, { rrSource: ko.damage + " \u00b7 " + match.rrSource }));
+            });
+        }
         var title = isMove ? species + " can learn" + (saveInfo && saveInfo.randomLearnset ? " (your save)" : "") :
             species + (abilitiesRandomized() ? " in your save" : " abilities");
-        var grouped = top.slice();
+        var grouped = kos.length ? [group("Possible 1HKO", kos)].concat(top) : top.slice();
         if (suggested.length) grouped.push(group(title, suggested));
         var rest = results.filter(function (result) { return !used.has(result); });
         if (rest.length) grouped.push(group(isMove ? "All other moves" : "All other abilities", rest));
@@ -233,6 +289,43 @@
         instance.opts.rrSuggestions = true;
         instance.opts.sortResults = function (results) { return groupResults(select, results); };
         instance.opts.formatResult = formatResult;
+        instance.opts.dropdownCss = function () { return placeList(instance); };
+    }
+
+    // select2 asks for this each time it places the list: on opening, scrolling and searching. The list goes below its
+    // box if it fits there, else on the side with more room, is never taller than that room, and stays inside the window.
+    function placeList(instance) {
+        var list = instance.dropdown;
+        var box = instance.container[0].getBoundingClientRect();
+        var below = window.innerHeight - box.bottom;
+        var room = Math.max(box.top, below) - 80; // 80: the search field, the borders and the 16px main.css moves lists up
+        list.find(".select2-results").css("max-height", Math.max(60, Math.min(600, room)) + "px");
+        var height = list.outerHeight();
+        var up = height > below && box.top > below;
+        var left = Math.min(box.left, document.documentElement.clientWidth - list.outerWidth() - 20);
+        var body = $(document.body);
+        var origin = body.css("position") === "static" ? { left: 0, top: 0 } : body.offset();
+        return {
+            left: window.scrollX + Math.max(4, left) - origin.left,
+            top: window.scrollY + (up ? box.top - height : box.bottom) - origin.top,
+            bottom: "auto"
+        };
+    }
+
+    // Runs just before a list opens.
+    function prepareList(select) {
+        addSuggestions(select);
+        var instance = $(select).data("select2");
+        if (!instance) return;
+        openKos = null;
+        instance.dropdown.css("min-width", Math.min(500, window.innerWidth - 24) + "px");
+    }
+
+    // Runs once a list is open.
+    function finishList(select) {
+        var instance = $(select).data("select2");
+        // It opens scrolled to the current choice, which would hide the knock-outs.
+        if (openKos && openKos.length) instance.results.scrollTop(0);
     }
 
     // The native ability list can't show tooltips or sources, so it becomes the same kind of picker as the moves.
@@ -644,9 +737,10 @@
     });
 
     // ---------- Wiring ----------
-    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper21'>").appendTo(document.head);
+    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper27'>").appendTo(document.head);
     $(document)
-        .on("select2-opening", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { addSuggestions(this); })
+        .on("select2-opening", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { prepareList(this); })
+        .on("select2-open", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { finishList(this); })
         .on("select2-close", hideTip)
         // As a native ability list did through its own change event.
         .on("select2-selected", ABILITY_SELECTS, function () {
@@ -662,6 +756,7 @@
         learnableMoves: learnableMoves,
         possibleAbilities: possibleAbilities,
         matchups: matchups,
+        possibleKos: possibleKos,
         pictureFor: pictureFor,
         cardTypes: cardTypes
     };

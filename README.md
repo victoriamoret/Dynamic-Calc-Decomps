@@ -15,13 +15,14 @@ A fork of [hzla/Dynamic-Calc-Decomps](https://github.com/hzla/Dynamic-Calc-Decom
 
 ### Moves and abilities
 - The move dropdown suggests the moves a Pokémon can learn: level-up, TM, tutor and egg moves
+- Learnable moves that could knock out the other Pokémon in one hit (highest roll above 90% of its remaining HP) are repeated on top under "Possible 1HKO", with their damage
 - TM tooltips say where the TM is found, and moves whose TM you own are marked once your save is loaded
 - The ability dropdown suggests the abilities a Pokémon can have, including randomised abilities worked out from your save
 - Randomised learnsets are supported too, but not yet tested on a real save that uses them
 - In the classic look, move rows show the type colour, type label and damage, like the Gen 5 look
 
 ### Weather and terrain
-- The page background follows the active weather, terrain and gravity
+- The page background follows the active weather, terrain and gravity. With weather and terrain together, the page is split diagonally
 - Terrain abilities such as Electric Surge set their terrain on your side too
 - Switching your Pokémon clears what its ability set. Weather and terrain you clicked stay until you remove them
 
