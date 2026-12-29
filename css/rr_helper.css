@@ -1,0 +1,426 @@
+/* Radical Red helper (js/calc_ui/rr_helper.js) */
+.rr-weaknesses {
+    margin: 6px 0;
+    font-size: 13px;
+}
+
+.rr-row {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    margin: 3px 0;
+}
+
+.rr-row > b {
+    flex: 0 0 38px;
+    text-align: right;
+}
+
+.rr-row > span {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+}
+
+.rr-weak > b { color: #ff8a80; }
+.rr-resist > b { color: #a5d6a7; }
+.rr-immune > b { color: #b0bec5; }
+
+.rr-type {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: var(--rr-type, #68a090);
+    color: var(--rr-ink, #111);
+    font-size: 11px;
+    font-weight: bold;
+    line-height: 16px;
+}
+
+.rr-type-normal { --rr-type: #b9b98f; --rr-ink: #111; }
+.rr-type-fire { --rr-type: #f08030; --rr-ink: #111; }
+.rr-type-water { --rr-type: #7da2f5; --rr-ink: #111; }
+.rr-type-electric { --rr-type: #f8d030; --rr-ink: #111; }
+.rr-type-grass { --rr-type: #78c850; --rr-ink: #111; }
+.rr-type-ice { --rr-type: #98d8d8; --rr-ink: #111; }
+.rr-type-fighting { --rr-type: #c03028; --rr-ink: #fff; }
+.rr-type-poison { --rr-type: #a040a0; --rr-ink: #fff; }
+.rr-type-ground { --rr-type: #e0c068; --rr-ink: #111; }
+.rr-type-flying { --rr-type: #b3a1f3; --rr-ink: #111; }
+.rr-type-psychic { --rr-type: #fa7ba2; --rr-ink: #111; }
+.rr-type-bug { --rr-type: #a8b820; --rr-ink: #111; }
+.rr-type-rock { --rr-type: #c4ad4a; --rr-ink: #111; }
+.rr-type-ghost { --rr-type: #705898; --rr-ink: #fff; }
+.rr-type-dragon { --rr-type: #7038f8; --rr-ink: #fff; }
+.rr-type-dark { --rr-type: #705848; --rr-ink: #fff; }
+.rr-type-steel { --rr-type: #b8b8d0; --rr-ink: #111; }
+.rr-type-fairy { --rr-type: #ee99ac; --rr-ink: #111; }
+
+#rr-tip {
+    display: none;
+    position: fixed;
+    z-index: 100000; /* above an open select2 list */
+    box-sizing: border-box;
+    max-width: min(320px, calc(100vw - 16px));
+    padding: 8px 10px;
+    border: 1px solid #767676;
+    border-radius: 5px;
+    background: #181818;
+    color: #f1f1f1;
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: left;
+    pointer-events: none;
+}
+
+.rr-tip-title {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.rr-tip-facts {
+    margin: 2px 0 4px;
+    color: #bdbdbd;
+}
+
+.rr-tip-where {
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+    padding-top: 5px;
+    border-top: 1px solid #444;
+}
+
+.rr-owned { color: #a5d6a7; }
+.rr-missing { color: #ffcc80; }
+
+.rr-tip-place > span {
+    margin-left: 6px;
+    color: #bdbdbd;
+}
+
+.rr-drop .select2-result-label {
+    display: flow-root;
+}
+
+.rr-drop .rr-source {
+    float: right;
+    margin-left: 16px;
+    font-size: 12px;
+    line-height: 20px;
+    opacity: 0.75;
+}
+
+.rr-card-types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    justify-content: center;
+    margin: 2px 0 6px;
+}
+
+.rr-card-types .rr-type {
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 14px;
+}
+
+/* Matches the native lists above and below it. */
+.select2-container.rr-ability {
+    box-sizing: border-box;
+    width: 172px;
+    height: 24px;
+    border: 1px solid #767676;
+}
+
+.select2-container.rr-ability .select2-choice {
+    height: 22px;
+    margin: 0;
+    padding-left: 4px;
+    line-height: 22px;
+}
+
+.select2-container.rr-ability .select2-chosen {
+    border: none;
+}
+
+/* ---------- Page background for the selected field ----------
+   rr_helper.js copies the field buttons' state to the page's data-rr-* attributes. Weather fills in from the top
+   (::before), terrain from the bottom and Gravity from the edges (::after). The colours are set on those two layers
+   only: :has(), or variables on the page, would restyle everything on it, which is slow in the Gen 5 UI. */
+html:not(.gen5ui) body {
+    background-color: transparent;
+}
+
+html::before,
+html::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+}
+
+html::before {
+    background: var(--rr-weather, none);
+}
+
+html::after {
+    background: var(--rr-gravity, none), var(--rr-terrain, none);
+}
+
+html[data-rr-weather="sun"]::before {
+    --rr-weather: radial-gradient(ellipse 75% 90% at 50% -15%, rgba(255, 190, 60, 0.6), rgba(230, 110, 20, 0.28) 55%, transparent),
+        linear-gradient(rgba(200, 100, 20, 0.25), rgba(200, 100, 20, 0.08));
+}
+
+html[data-rr-weather="harsh-sunshine"]::before {
+    --rr-weather: radial-gradient(ellipse 85% 110% at 50% -15%, rgba(255, 215, 110, 0.8), rgba(240, 80, 20, 0.5) 50%, transparent),
+        linear-gradient(rgba(200, 40, 10, 0.4), rgba(200, 40, 10, 0.2));
+}
+
+html[data-rr-weather="rain"]::before {
+    --rr-weather: repeating-linear-gradient(105deg, transparent 0 22px, rgba(150, 195, 255, 0.13) 22px 23px, transparent 23px 41px),
+        linear-gradient(rgba(45, 95, 175, 0.6), rgba(30, 60, 120, 0.25));
+}
+
+html[data-rr-weather="heavy-rain"]::before {
+    --rr-weather: repeating-linear-gradient(105deg, transparent 0 9px, rgba(160, 205, 255, 0.2) 9px 11px, transparent 11px 19px),
+        linear-gradient(rgba(15, 50, 135, 0.85), rgba(10, 35, 100, 0.55));
+}
+
+html[data-rr-weather="sand"]::before {
+    --rr-weather: repeating-linear-gradient(172deg, transparent 0 14px, rgba(235, 205, 140, 0.09) 14px 17px, transparent 17px 33px),
+        linear-gradient(rgba(180, 140, 70, 0.55), rgba(140, 105, 50, 0.3));
+}
+
+html[data-rr-weather="vicious-sandstorm"]::before {
+    --rr-weather: repeating-linear-gradient(172deg, transparent 0 7px, rgba(240, 205, 130, 0.16) 7px 10px, transparent 10px 17px),
+        linear-gradient(rgba(185, 125, 45, 0.75), rgba(145, 90, 30, 0.5));
+}
+
+html:is([data-rr-weather="snow"], [data-rr-weather="hail"])::before {
+    --rr-weather: radial-gradient(circle, rgba(255, 255, 255, 0.2), transparent 11px) 0 0 / 130px 150px,
+        radial-gradient(circle, rgba(255, 255, 255, 0.14), transparent 7px) 45px 60px / 90px 110px,
+        linear-gradient(rgba(130, 185, 215, 0.5), rgba(90, 140, 175, 0.22));
+}
+
+html[data-rr-weather="fog"]::before {
+    --rr-weather: linear-gradient(rgba(170, 175, 185, 0.4), rgba(130, 135, 145, 0.25));
+}
+
+html[data-rr-weather="strong-winds"]::before {
+    --rr-weather: repeating-linear-gradient(176deg, transparent 0 26px, rgba(190, 255, 230, 0.12) 26px 28px, transparent 28px 60px),
+        linear-gradient(rgba(35, 140, 120, 0.55), rgba(25, 90, 85, 0.25));
+}
+
+html[data-rr-terrain="electric"]::after {
+    --rr-terrain: linear-gradient(to top, rgba(240, 205, 30, 0.55), rgba(220, 180, 20, 0.14) 75%, rgba(220, 180, 20, 0.08));
+}
+
+html[data-rr-terrain="grassy"]::after {
+    --rr-terrain: linear-gradient(to top, rgba(70, 180, 60, 0.55), rgba(60, 150, 50, 0.18) 75%, rgba(60, 150, 50, 0.1));
+}
+
+html[data-rr-terrain="misty"]::after {
+    --rr-terrain: linear-gradient(to top, rgba(240, 150, 200, 0.55), rgba(220, 130, 185, 0.18) 75%, rgba(220, 130, 185, 0.1));
+}
+
+html[data-rr-terrain="psychic"]::after {
+    --rr-terrain: linear-gradient(to top, rgba(165, 65, 225, 0.6), rgba(140, 60, 200, 0.2) 75%, rgba(140, 60, 200, 0.12));
+}
+
+html[data-rr-gravity]::after {
+    --rr-gravity: radial-gradient(ellipse at center, transparent 35%, rgba(45, 15, 85, 0.75));
+}
+
+/* On narrow screens the results bar stays in view while scrolling, so it needs a background to read over panels. */
+html:not(.gen5ui) .move-result-group {
+    background-color: rgba(24, 24, 24, 0.45);
+    backdrop-filter: blur(10px);
+}
+
+/* Same colour as before on the plain page (white at 10% over #181818), but mostly solid, so red and blue text stays
+   readable over a bright background. */
+html:not(.gen5ui) #calculator-view .poke-info,
+html:not(.gen5ui) #calculator-view .field-info,
+html:not(.gen5ui) #calculator-view .poke-import {
+    background: rgba(47, 47, 47, 0.78);
+}
+
+/* ---------- Gen 5 UI ---------- */
+html.gen5ui #calculator-view .rr-weaknesses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0;
+    padding: 4px 2px;
+}
+
+html.gen5ui #calculator-view .rr-weaknesses .rr-row {
+    margin: 0;
+}
+
+html.gen5ui #calculator-view .rr-weaknesses .rr-row > b {
+    flex-basis: auto;
+    font-family: Verdana, sans-serif; /* the pixel font's fractions are too small to read */
+}
+
+html.gen5ui .rr-type {
+    border-radius: 0;
+}
+
+html.gen5ui #calculator-view .select2-container.rr-ability {
+    width: 100%;
+    height: auto;
+    border: none;
+}
+
+/* The two-column layout: a row of its own between the set and its moves, which sit in rows 6 to 9 without it. */
+html.gen5ui.g5-band #calculator-view :is(.player-panel-content, .opposing-panel-content) > .rr-weaknesses { grid-row: 6; align-self: end; }
+html.gen5ui.g5-band #calculator-view .rr-weaknesses ~ .move1 { grid-row: 7; }
+html.gen5ui.g5-band #calculator-view .rr-weaknesses ~ .move2 { grid-row: 8; }
+html.gen5ui.g5-band #calculator-view .rr-weaknesses ~ .move3 { grid-row: 9; }
+html.gen5ui.g5-band #calculator-view .rr-weaknesses ~ .move4 { grid-row: 10; }
+
+.rr-weaknesses[hidden] {
+    display: none !important;
+}
+
+/* ---------- Move rows in the classic look ---------- */
+html:not(.gen5ui) .move-selector .select2-choice[class*="rr-type-"] {
+    box-sizing: border-box;
+    border: 2px solid var(--rr-type);
+    border-radius: 6px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--rr-type) 38%, #181818), #181818 85%);
+}
+
+html:not(.gen5ui) .select2-container.move-selector:has(> [class*="rr-type-"]) {
+    border: none;
+}
+
+html:not(.gen5ui) .move-selector .select2-choice[class*="rr-type-"] .select2-chosen,
+html:not(.gen5ui) .move-selector .select2-choice[class*="rr-type-"] .select2-arrow {
+    border: none;
+    background: none;
+}
+
+html:not(.gen5ui) select.move-type[class*="rr-type-"] {
+    border: none;
+    border-radius: 4px;
+    background: var(--rr-type);
+    color: var(--rr-ink);
+    font-weight: bold;
+    text-align: center;
+    text-align-last: center;
+    appearance: none;
+    cursor: pointer;
+}
+
+html:not(.gen5ui) select.move-type option {
+    background: #181818;
+    color: #f1f1f1;
+}
+
+.rr-move-dmg {
+    display: none;
+}
+
+/* Below this width the results bar stays on screen, and the rows have no room. */
+@media (min-width: 961px) {
+    html:not(.gen5ui) #calculator-view :is(.move1, .move2, .move3, .move4) {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        align-items: center;
+    }
+
+    html:not(.gen5ui) #calculator-view :is(.move1, .move2, .move3, .move4) > * {
+        flex: none;
+        margin-left: 0;
+        margin-right: 0;
+    }
+
+    /* Tight enough for the damage to sit beside the move; it wraps below only when a row has extra pickers. */
+    html:not(.gen5ui) #calculator-view .select2-container.move-selector {
+        flex: 1 1 122px;
+        min-width: 0;
+        max-width: 200px;
+        box-sizing: content-box;
+        height: 26px;
+    }
+
+    html:not(.gen5ui) #calculator-view .move-selector .select2-choice {
+        box-sizing: border-box;
+        height: 26px;
+        margin: 0;
+        padding: 0 0 0 6px;
+        line-height: 22px;
+    }
+
+    html:not(.gen5ui) #calculator-view .move-selector .select2-chosen {
+        height: 22px;
+        margin-right: 16px;
+        padding: 0;
+        font-size: 14px;
+        line-height: 22px;
+    }
+
+    html:not(.gen5ui) #calculator-view .move-selector .select2-arrow {
+        width: 16px;
+    }
+
+    html:not(.gen5ui) #calculator-view :is(.move1, .move2, .move3, .move4) > :is(.move-bp, .move-pp) {
+        box-sizing: border-box;
+        width: 36px;
+    }
+
+    html:not(.gen5ui) #calculator-view select.move-type {
+        width: 68px;
+        height: 22px;
+        padding: 0;
+        font-size: 12px;
+    }
+
+    html:not(.gen5ui) #calculator-view .crit-btn {
+        box-sizing: border-box;
+        width: 36px;
+        min-width: 0;
+        padding: 0;
+        text-align: center;
+    }
+
+    html:not(.gen5ui) .rr-move-dmg {
+        display: block;
+        min-width: 112px; /* the same on every row, so the columns line up */
+        margin-left: auto !important;
+        text-align: right;
+        white-space: nowrap;
+        font-size: 12.5px;
+        line-height: 1.15;
+    }
+
+    .rr-move-dmg small {
+        display: block;
+        color: #a5d6a7;
+        font-size: 10px;
+    }
+
+    .rr-move-dmg.rr-zero {
+        opacity: 0.5;
+    }
+}
+
+/* The Gen 5 UI's battle bar and panels are solid and cover most of the page, so a selected field shows through them. */
+html.gen5ui:is([data-rr-weather], [data-rr-terrain], [data-rr-gravity]) #calculator-view .g5-battlebar {
+    /* img/gen5/ui/grid-cross.svg without its black fill */
+    background: rgba(0, 0, 0, 0.4) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M15 10h2v12h-2zM10 15h12v2H10z' fill='%23fff' fill-opacity='.1'/%3E%3C/svg%3E");
+}
+
+html.gen5ui:is([data-rr-weather], [data-rr-terrain], [data-rr-gravity]) #calculator-view .mobile-side-panel {
+    background-color: rgba(40, 40, 40, 0.75);
+}

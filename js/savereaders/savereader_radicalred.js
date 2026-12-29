@@ -5,7 +5,8 @@
       require("./save_constants/radical_red_randomizer_constants.js"),
       require("./save_constants/radical_red_dex_ability_constants.js"),
       require("./save_constants/radical_red_item_constants.js"),
-      require("./save_constants/radical_red_growth_constants.js")
+      require("./save_constants/radical_red_growth_constants.js"),
+      require("./save_constants/radical_red_ability_names.js")
     );
     return;
   }
@@ -15,11 +16,12 @@
     root.radicalRedRandomizerConstants || null,
     root.radicalRedDexAbilityConstants || null,
     root.radicalRedItemConstants || null,
-    root.radicalRedGrowthGroups || null
+    root.radicalRedGrowthGroups || null,
+    root.radicalRedAbilityNames || null
   );
   root.radicalRedSaveReader = api;
   root.parseRadicalRedSaveFile = api.parseRadicalRedSaveFile;
-})(typeof globalThis !== "undefined" ? globalThis : this, function (constants, randomizerConstants, dexAbilityConstants, itemConstants, growthGroups) {
+})(typeof globalThis !== "undefined" ? globalThis : this, function (constants, randomizerConstants, dexAbilityConstants, itemConstants, growthGroups, abilityNames) {
   "use strict";
 
   if (!constants) {
@@ -60,6 +62,7 @@
   var RR_RESTRICTED_BITFLAG = 0xDC3;
   var RR_SCALED_SPECIES_BITFLAG = 0xF2B;
   var RR_RANDOMIZATION_BITFLAG = 0xF2C;
+  var RR_TM_POCKET_OFFSET = 0x1E3E4;
 
   var rrMons = constants.mons || [];
   var rrMoves = constants.moves || [];
@@ -345,9 +348,20 @@
     };
   }
 
-  function rrResolveAbilityNameById(abilityId) {
+  // Names from the Radical Red dex. The maps below only infer names from species' ability lists, which mislabels
+  // some IDs (142 Defiant as Vital Spirit, 193 Weak Armor as Shell Armor), so they are just the fallback.
+  function rrGetDexAbilityName(abilityId, nameIndex) {
+    var names = abilityNames && abilityNames.namesById[abilityId];
+    return (names && (names[nameIndex || 0] || names[0])) || null;
+  }
+
+  function rrResolveAbilityNameById(abilityId, nameIndex) {
     if (!abilityId) {
       return null;
+    }
+    var dexName = rrGetDexAbilityName(abilityId, nameIndex);
+    if (dexName) {
+      return dexName;
     }
     var maps = rrBuildAbilityNameMaps();
     var resolvedName = maps.idToName[abilityId] || null;
@@ -446,7 +460,10 @@
 
   function rrResolveAbilityName(speciesName, speciesId, abilitySlot, saveInfo, options) {
     var baseAbilityId = rrResolveBaseAbilityId(speciesName, speciesId, abilitySlot);
-    var baseAbilityName = rrResolveAbilityNameById(baseAbilityId) || rrResolveBaseAbilityName(speciesName, abilitySlot);
+    // Some IDs have a different name per species (Battle Armor / Shell Armor).
+    var nameIndexes = abilityNames && abilityNames.nameIndexesBySpeciesId[speciesId];
+    var nameIndex = nameIndexes ? nameIndexes[rrGetAbilityIdsForSpeciesId(speciesId).indexOf(baseAbilityId)] : 0;
+    var baseAbilityName = rrResolveAbilityNameById(baseAbilityId, nameIndex) || rrResolveBaseAbilityName(speciesName, abilitySlot);
     if (!baseAbilityName) {
       return "Unknown";
     }
@@ -680,6 +697,20 @@
     };
   }
 
+  // The TM pocket: 4-byte entries (item ID, count) in the save's fixed extra sectors, ended by an empty entry.
+  // Returns 0-based TM numbers, with HM01 at 120, or null when no TMs are found there.
+  function rrReadOwnedTms(bytes) {
+    var owned = [];
+    for (var offset = RR_TM_POCKET_OFFSET; owned.length < 128 && offset + 4 <= bytes.length; offset += 4) {
+      var itemId = rrReadU16LE(bytes, offset);
+      if (itemId >= 289 && itemId <= 338) owned.push(itemId - 289);
+      else if (itemId >= 339 && itemId <= 346) owned.push(itemId - 339 + 120);
+      else if (itemId >= 376 && itemId <= 445) owned.push(itemId - 376 + 50);
+      else break;
+    }
+    return owned.length ? owned : null;
+  }
+
   function rrParsePartyMon(monStruct, slot, saveInfo, options) {
     if (!monStruct || monStruct.length < RR_PARTY_STRUCT_SIZE) {
       return null;
@@ -843,6 +874,7 @@
     var bytes = arrayBuffer instanceof Uint8Array ? arrayBuffer : new Uint8Array(arrayBuffer || 0);
     var layout = rrResolveActiveLayout(bytes);
     var saveInfo = rrReadRandomizerSaveInfo(bytes);
+    saveInfo.ownedTms = rrReadOwnedTms(bytes);
     var parsed = rrScanBoxData(layout.boxData, layout.partyCount, saveInfo, options || {});
     var showdownImport = "";
 
@@ -950,6 +982,9 @@
             window.savExt = ((selectedName.split(".").pop()) || "").toLowerCase();
           }
           rrShowLoadSuccess(selectedName);
+          if (window.rrHelper) {
+            window.rrHelper.setSaveInfo(result.rrSaveInfo, selectedName);
+          }
 
           if (typeof window.applyImportedSnapshot === "function") {
             window.applyImportedSnapshot({

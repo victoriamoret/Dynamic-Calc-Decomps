@@ -1513,6 +1513,15 @@ function detectAutoWeather(event) {
 	var ability = $(this).val()
 	if (globalThis.PokewebCalcRules?.abilityControls(currentPokewebAbilities(), ability,
 		Number(this.selectedOptions?.[0]?.dataset.romAbilityId))) return;
+	// The checks below return early for reasons that only concern the weather, so in Radical Red the terrain is set first,
+	// and for the side whose ability changed.
+	var terrainDone = typeof baseGame !== "undefined" && baseGame === "rad_red";
+	if (terrainDone) {
+		if (!is_p1) foeAfterWeatherPick = foeAfterTerrainPick = true;
+		autosetTerrain(ability, is_p1 ? 0 : 1);
+		refreshChipDamageDisplays();
+	}
+
 	var weather_abilities = ["Drought", "Drizzle", "Sand Stream", "Snow Warning", "Desolate Land", "Primordial Sea", "Delta Stream", "Orichalcum Pulse"]
 
 
@@ -1541,7 +1550,7 @@ function detectAutoWeather(event) {
 		autosetWeather($(this).val(), 0);
       	resultsCache = new Map();
 	}
-	autosetTerrain($(this).val(), 0);
+	if (!terrainDone) autosetTerrain($(this).val(), 0);
 	refreshChipDamageDisplays();
 }
 
@@ -1606,6 +1615,51 @@ function autosetWeather(ability, i) {
 		$("input:radio[name='weather'][value='" + newWeather + "']").prop("checked", true);
 		break;
 	}
+}
+
+// Radical Red: what a new Pokémon on your side starts from. Weather and terrain you clicked stay until you click them
+// away; what your last Pokémon's ability set goes. The foe's ability wins over your click only if it came later. The new
+// Pokémon's own ability is applied right after. Picking the same set again leaves the field alone.
+var WEATHER_ABILITIES = ["Drought", "Drizzle", "Sand Stream", "Snow Warning", "Desolate Land", "Primordial Sea", "Delta Stream", "Orichalcum Pulse"];
+var lastPlayerSet = null;
+var pickedWeather = "";
+var pickedTerrain = "";
+var foeAfterWeatherPick = true;
+var foeAfterTerrainPick = true;
+
+function forgetPickedField(keepWeather) {
+	if (!keepWeather) {
+		pickedWeather = "";
+		foeAfterWeatherPick = true;
+	}
+	pickedTerrain = "";
+	foeAfterTerrainPick = true;
+}
+
+$("input:radio[name='weather']").on("click", function () {
+	pickedWeather = this.value;
+	foeAfterWeatherPick = false;
+});
+$("input:checkbox[name='terrain']").on("click", function () {
+	pickedTerrain = this.checked ? this.value : "";
+	foeAfterTerrainPick = false;
+});
+
+function clearFieldOnSwitch(setName) {
+	if (typeof baseGame === "undefined" || baseGame !== "rad_red") return;
+	var switched = lastPlayerSet !== null && lastPlayerSet !== setName;
+	lastPlayerSet = setName;
+	if (!switched) return;
+	var foeAbility = $("#p2 select.ability").val();
+	$("input:radio[name='weather'][value='" + pickedWeather + "']").prop("checked", true);
+	lastManualWeather = pickedWeather;
+	lastAutoWeather = ["", ""];
+	if (foeAfterWeatherPick && WEATHER_ABILITIES.includes(foeAbility)) autosetWeather(foeAbility, 0);
+	$("input:checkbox[name='terrain']").prop("checked", false);
+	if (pickedTerrain) $("input:checkbox[name='terrain'][value='" + pickedTerrain + "']").prop("checked", true);
+	lastManualTerrain = pickedTerrain || "No terrain";
+	lastAutoTerrain = ["", ""];
+	if (foeAfterTerrainPick) autosetTerrain(foeAbility, 1);
 }
 
 var lastManualTerrain = "";
@@ -2665,6 +2719,8 @@ function renderTrainerPreviewPok(next_pok, inactiveTeam = false) {
 		</div>`
 	}
 
+	if (window.rrHelper) pok += window.rrHelper.cardTypes(dataID)
+
 	pok += `</div>`
 
 
@@ -3398,6 +3454,7 @@ $(".set-selector").change(function () {
 		applyPspmTotemBoosts(pokeObj, pokemonName);
 		calcStats(pokeObj);
 		showAbilityExtras(abilityObj, true);
+		if (isLeftPlayerPoke(pokeObj)) clearFieldOnSwitch(fullSetName);
 		abilityObj.trigger('recalc')
 		if (pokemon.gender === "N") {
 			pokeObj.find(".gender").parent().hide();
@@ -4449,6 +4506,7 @@ function clearField(options) {
 		$("#SpecR").prop("checked", false);
 	}
 	$("input:checkbox[name='terrain']").prop("checked", false);
+	forgetPickedField(options.preserveWeather);
 }
 
 function getSetOptions(sets) {

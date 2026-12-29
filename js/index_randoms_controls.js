@@ -34,7 +34,7 @@ function formatMobileDamagePercentNumber(value) {
 		decimals = absoluteValue >= 1 ? 1 : Math.ceil(-Math.log10(absoluteValue)) + 1;
 	}
 
-	return numberValue.toFixed(Math.max(0, decimals)).replace(/\.?0+$/, "");
+	return String(Number(numberValue.toFixed(Math.max(0, decimals))));
 }
 
 function formatMobileDamageDisplayText(text) {

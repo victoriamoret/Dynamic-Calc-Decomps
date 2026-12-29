@@ -1,0 +1,669 @@
+// Radical Red helper: opponent weaknesses, move/ability tooltips, and dropdown suggestions taken from the
+// Radical Red dex (js/data/rr_dex.js) and, for randomized runs, from the uploaded save.
+(function () {
+    "use strict";
+
+    var dex = window.RR_DEX;
+    var $ = window.jQuery;
+    if (!dex || !$ || window.rrHelper) return;
+
+    var SAVE_KEY = "rrHelperSave";
+    var MOVE_SELECTS = "#p1 select.move-selector, #p2 select.move-selector";
+    var ABILITY_SELECTS = "#p1 select.ability, #p2 select.ability";
+    var CATEGORIES = ["Physical", "Special", "Status"];
+    var ABILITY_SLOTS = ["Hidden", "Ability 1", "Ability 2"]; // the ROM stores the hidden ability first
+
+    function key(name) {
+        return String(name || "").normalize("NFD").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+    }
+
+    function escapeHtml(text) {
+        return $("<i>").text(text == null ? "" : text).html();
+    }
+
+    // ---------- Dex lookups ----------
+    var speciesIds = new Map();
+    Object.keys(dex.species).forEach(function (id) {
+        var name = key(dex.species[id].n);
+        if (!speciesIds.has(name)) speciesIds.set(name, Number(id));
+    });
+    speciesIds.set("jellicentf", 705);
+
+    var movesByName = new Map();
+    Object.keys(dex.moves).forEach(function (id) {
+        var name = key(dex.moves[id][0]);
+        if (!movesByName.has(name)) movesByName.set(name, dex.moves[id]);
+    });
+
+    var abilitiesByName = new Map();
+    Object.keys(dex.abilities).forEach(function (id) {
+        dex.abilities[id][0].forEach(function (name) { abilitiesByName.set(key(name), dex.abilities[id]); });
+    });
+
+    var itemsByName = new Map(Object.keys(dex.items).map(function (name) { return [key(name), dex.items[name]]; }));
+
+    // Move name -> its TM/HM number (0-based, HM01 is 120) and tutor number.
+    var tmByMove = new Map();
+    Object.keys(dex.tmMoves).forEach(function (index) {
+        var move = dex.moves[dex.tmMoves[index]];
+        if (move) tmByMove.set(key(move[0]), Number(index));
+    });
+    var tutorByMove = new Map();
+    Object.keys(dex.tutorMoves).forEach(function (index) {
+        var move = dex.moves[dex.tutorMoves[index]];
+        if (move && dex.places.tutor[index]) tutorByMove.set(key(move[0]), Number(index));
+    });
+
+    function tmLabel(index) {
+        return index < 120 ? "TM" + String(index + 1).padStart(2, "0") : "HM" + String(index - 119).padStart(2, "0");
+    }
+
+    function findMove(name) {
+        return movesByName.get(key(name)) || (/^Hidden Power/.test(name) ? movesByName.get("hiddenpower") : undefined);
+    }
+
+    // Forms the dex doesn't list separately ("Aegislash-Shield") use their base species.
+    function findSpeciesId(name) {
+        var parts = String(name || "").split("-");
+        for (; parts.length; parts.pop()) {
+            var id = speciesIds.get(key(parts.join("-")));
+            if (id) return id;
+        }
+        return null;
+    }
+
+    function speciesOfSet(setId) {
+        var end = String(setId || "").indexOf(" (");
+        return end > 0 ? setId.slice(0, end) : "";
+    }
+
+    function panelSpecies(panel) {
+        var forme = panel.find("select.forme");
+        var name = speciesOfSet(panel.find("input.set-selector").val());
+        return (forme.parent().css("display") !== "none" && forme.val()) || name;
+    }
+
+    // ---------- Save file ----------
+    var saveInfo = null;
+    try {
+        saveInfo = JSON.parse(localStorage.getItem(SAVE_KEY));
+    } catch (error) {
+        console.warn("Ignoring the stored Radical Red save details.", error);
+    }
+
+    function setSaveInfo(info, fileName) {
+        saveInfo = info && info.valid ? Object.assign({ fileName: fileName }, info) : null;
+        try {
+            if (saveInfo) localStorage.setItem(SAVE_KEY, JSON.stringify(saveInfo));
+            else localStorage.removeItem(SAVE_KEY);
+        } catch (error) {
+            console.warn("Could not store the Radical Red save details.", error);
+        }
+    }
+
+    // true or false, or null when the save (or its TM pocket) hasn't been read.
+    function ownsTm(index) {
+        return saveInfo && saveInfo.ownedTms ? saveInfo.ownedTms.indexOf(index) >= 0 : null;
+    }
+
+    // Same formula as the game (and the dex site) uses for randomized level-up moves. 165 is Struggle.
+    function levelUpMoveId(moveId, speciesId) {
+        if (!saveInfo || !saveInfo.randomLearnset || !moveId || moveId === 165) return moveId;
+        var pool = saveInfo.restricted ? dex.restrictedMovePool : dex.movePool;
+        return pool[(Math.max(1, saveInfo.trainerIdSecret) * speciesId * moveId) % 0x100000000 % pool.length];
+    }
+
+    // ---------- What a species can have ----------
+    // [{name, source}] in the order: level up, TM, tutor, egg, then moves only a pre-evolution learns.
+    function learnableMoves(speciesName) {
+        var id = findSpeciesId(speciesName);
+        var found = new Map();
+        if (!id) return [];
+        // Moves are learned before Mega Evolving; the dex lists no TM, tutor or egg moves for these forms.
+        if (/-(Mega|Primal)/.test(dex.species[id].n) && dex.species[id].p) id = dex.species[id].p;
+
+        function add(moveId, source) {
+            var move = dex.moves[moveId];
+            if (!move) return;
+            var sources = found.get(move[0]);
+            if (!sources) found.set(move[0], [source]);
+            else if (sources.indexOf(source) < 0) sources.push(source);
+        }
+
+        var mon = dex.species[id];
+        mon.l.forEach(function (entry) {
+            add(levelUpMoveId(entry[0], id), entry[1] ? "Lv " + entry[1] : "Evolving");
+        });
+        mon.m.forEach(function (index) {
+            add(dex.tmMoves[index], tmLabel(index) + (ownsTm(index) ? " \u2713" : ""));
+        });
+        mon.t.forEach(function (index) { add(dex.tutorMoves[index], "Tutor"); });
+        mon.e.forEach(function (moveId) { add(moveId, "Egg"); });
+
+        var seen = new Set([id]);
+        for (var prevo = mon.p; prevo && !seen.has(prevo); prevo = dex.species[prevo].p) {
+            seen.add(prevo);
+            var own = new Set(found.keys());
+            dex.species[prevo].l.forEach(function (entry) {
+                var moveId = levelUpMoveId(entry[0], prevo);
+                if (dex.moves[moveId] && !own.has(dex.moves[moveId][0])) add(moveId, dex.species[prevo].n + " Lv " + entry[1]);
+            });
+        }
+        return Array.from(found, function (entry) { return { name: entry[0], source: entry[1].join(", ") }; });
+    }
+
+    function abilitiesRandomized() {
+        return Boolean(saveInfo && saveInfo.randomAbilities && window.radicalRedSaveReader);
+    }
+
+    // [{names, source}]; names holds the ability's name, then its other names in case the calculator lacks the first.
+    function possibleAbilities(speciesName) {
+        var id = findSpeciesId(speciesName);
+        if (!id) return [];
+        var found = [];
+        [1, 2, 0].forEach(function (slot) {
+            var ability = dex.species[id].a[slot];
+            if (!ability || !ability[0]) return;
+            var abilityId = ability[0];
+            var nameIndex = ability[1];
+            if (abilitiesRandomized()) {
+                abilityId = window.radicalRedSaveReader.__test.randomizeAbilityId(
+                    saveInfo.trainerIdSecret, saveInfo.restricted, abilityId, id);
+                nameIndex = 0;
+            }
+            if (!dex.abilities[abilityId]) return;
+            var names = dex.abilities[abilityId][0];
+            var name = names[nameIndex] || names[0];
+            var same = found.find(function (entry) { return entry.names[0] === name; });
+            if (same) same.source += ", " + ABILITY_SLOTS[slot];
+            else found.push({ names: [name].concat(names), source: ABILITY_SLOTS[slot] });
+        });
+        return found;
+    }
+
+    // ---------- Dropdown suggestions ----------
+    // select2 calls this with the options that match the search. Returns them with the suggestions grouped on top.
+    function groupResults(select, results) {
+        if (results.rrGrouped) return results;
+        var isMove = $(select).is(".move-selector");
+        var species = panelSpecies($(select).closest(".poke-info"));
+        var suggestions = species ? (isMove ? learnableMoves(species) : possibleAbilities(species)) : [];
+        if (!suggestions.length) return results;
+
+        var byName = new Map(results.map(function (result) { return [key(result.id), result]; }));
+        var used = new Set();
+        var suggested = [];
+        suggestions.forEach(function (suggestion) {
+            var match = (suggestion.names || [suggestion.name]).map(function (name) {
+                return byName.get(key(name));
+            }).find(Boolean);
+            if (!match || used.has(match)) return;
+            used.add(match);
+            suggested.push(Object.assign({}, match, { rrSource: suggestion.source }));
+        });
+
+        // The list opens scrolled to the current choice, so keep that near the top with the suggestions.
+        var top = results.filter(function (result) {
+            return !used.has(result) && (result.id === select.value || result.id === "(No Move)");
+        });
+        top.forEach(function (result) { used.add(result); });
+
+        function group(title, children) {
+            children.rrGrouped = true;
+            return { text: title, children: children };
+        }
+        var title = isMove ? species + " can learn" + (saveInfo && saveInfo.randomLearnset ? " (your save)" : "") :
+            species + (abilitiesRandomized() ? " in your save" : " abilities");
+        var grouped = top.slice();
+        if (suggested.length) grouped.push(group(title, suggested));
+        var rest = results.filter(function (result) { return !used.has(result); });
+        if (rest.length) grouped.push(group(isMove ? "All other moves" : "All other abilities", rest));
+        grouped.rrGrouped = true;
+        return grouped;
+    }
+
+    function formatResult(result, label, query, escapeMarkup) {
+        var text = $.fn.select2.defaults.formatResult(result, label, query, escapeMarkup);
+        return result.rrSource ? text + "<span class='rr-source'>" + escapeHtml(result.rrSource) + "</span>" : text;
+    }
+
+    function addSuggestions(select) {
+        var instance = $(select).data("select2");
+        if (!instance || instance.opts.rrSuggestions) return;
+        instance.opts.rrSuggestions = true;
+        instance.opts.sortResults = function (results) { return groupResults(select, results); };
+        instance.opts.formatResult = formatResult;
+        instance.dropdown.addClass("rr-drop");
+    }
+
+    // The native ability list can't show tooltips or sources, so it becomes the same kind of picker as the moves.
+    function upgradeAbilitySelects() {
+        $(ABILITY_SELECTS).each(function () {
+            if ($(this).data("select2")) return;
+            $(this).select2({
+                dropdownAutoWidth: true,
+                // Code finds the select by its class, so the picker beside it must not copy that class.
+                adaptContainerCssClass: function () { return null; },
+                containerCssClass: "small-select rr-ability"
+            });
+        });
+    }
+
+    function syncAbilityLabels() {
+        $(ABILITY_SELECTS).each(function () {
+            var instance = $(this).data("select2");
+            var option = this.options[this.selectedIndex];
+            if (instance) instance.container.find(".select2-chosen").text(option ? option.text : "");
+        });
+    }
+
+    // ---------- Weaknesses ----------
+    var IMMUNITIES = {
+        "Levitate": "Ground", "Earth Eater": "Ground", "Flash Fire": "Fire", "Well-Baked Body": "Fire",
+        "Primordial Sea": "Fire", "Water Absorb": "Water", "Dry Skin": "Water", "Storm Drain": "Water",
+        "Desolate Land": "Water", "Volt Absorb": "Electric", "Motor Drive": "Electric", "Lightning Rod": "Electric",
+        "Sap Sipper": "Grass", "Mountaineer": "Rock"
+    };
+    var MULTIPLIERS = {
+        "Thick Fat": { Fire: 0.5, Ice: 0.5 }, "Heatproof": { Fire: 0.5 }, "Purifying Salt": { Ghost: 0.5 },
+        "Water Bubble": { Fire: 0.5 }, "Cash Splash": { Fire: 0.5 }, "Water Compaction": { Water: 0.5 },
+        "Fluffy": { Fire: 2 }, "Dry Skin": { Fire: 1.25 }
+    };
+    var SUPER_EFFECTIVE = { "Solid Rock": 0.75, "Filter": 0.75, "Prism Armor": 0.75, "Primal Armor": 0.5 };
+
+    function matchups(types, ability, item) {
+        types = types.filter(function (type) { return type && type !== "???"; });
+        if (!types.length) return [];
+        var inverse = $("#inverse").prop("checked") || Boolean(settings.invertTypes);
+        return Object.keys(typeChart).filter(function (type) {
+            return type !== "???" && type !== "Stellar";
+        }).map(function (type) {
+            var value = types.reduce(function (total, target) {
+                var one = typeChart[type][target];
+                if (one === undefined) one = 1;
+                if (inverse) one = one < 1 ? 2 : one > 1 ? 0.5 : 1;
+                if (ability === "Delta Stream" && target === "Flying" && one > 1) one = 1;
+                return total * one;
+            }, 1);
+            if (ability === "Wonder Guard" && value <= 1) value = 0;
+            if (value > 1) value *= SUPER_EFFECTIVE[ability] || 1;
+            value *= (MULTIPLIERS[ability] || {})[type] || 1;
+            if (IMMUNITIES[ability] === type || (item === "Air Balloon" && type === "Ground")) value = 0;
+            return { type: type, value: value };
+        });
+    }
+
+    function multiplierLabel(value) {
+        return { 0.25: "¼×", 0.5: "½×" }[value] || String(Math.round(value * 100) / 100) + "×";
+    }
+
+    function typeChip(type) {
+        return "<span class='rr-type rr-type-" + key(type) + "'>" + escapeHtml(type) + "</span>";
+    }
+
+    // One row per multiplier, highest first. A tooltip and the panel show the same rows.
+    function matchupRows(list) {
+        var rows = new Map();
+        list.forEach(function (entry) {
+            if (entry.value === 1) return;
+            if (!rows.has(entry.value)) rows.set(entry.value, []);
+            rows.get(entry.value).push(entry.type);
+        });
+        return Array.from(rows).sort(function (a, b) { return b[0] - a[0]; }).map(function (row) {
+            var kind = row[0] > 1 ? "weak" : row[0] ? "resist" : "immune";
+            return "<div class='rr-row rr-" + kind + "'><b>" + multiplierLabel(row[0]) + "</b><span>" +
+                row[1].map(function (type) { return typeChip(type); }).join("") + "</span></div>";
+        }).join("");
+    }
+
+    function updateWeaknesses(panel) {
+        var box = panel.find(".rr-weaknesses");
+        if (!box.length) box = $("<div class='rr-weaknesses'></div>");
+        // The Gen 5 UI places the rows of the top group by their position in it, so there the list goes after the group.
+        var typeRow = panel.find("select.type1").parent();
+        var anchor = document.documentElement.classList.contains("gen5ui") ? typeRow.closest(".info-group.top") : typeRow;
+        if (box.prev()[0] !== anchor[0]) box.insertAfter(anchor);
+        var species = panelSpecies(panel);
+        var rows = species ? matchupRows(matchups([panel.find("select.type1").val(), panel.find("select.type2").val()],
+            panel.find("select.ability").val(), panel.find("select.item").val())) : "";
+        box.html(rows).prop("hidden", !rows);
+    }
+
+    // ---------- Move rows ----------
+    // Colours each move and its type by the move's type, and ends the row with its damage. The damage is the results
+    // bar's own text, so the two always agree. css/rr_helper.css shows this in the classic look; the Gen 5 UI has its own.
+    function setTypeClass(element, type) {
+        if (!element) return;
+        var wanted = type ? "rr-type-" + key(type) : "";
+        Array.from(element.classList).forEach(function (name) {
+            if (name.indexOf("rr-type-") === 0 && name !== wanted) element.classList.remove(name);
+        });
+        if (wanted) element.classList.add(wanted);
+    }
+
+    function updateMoveRows() {
+        [["p1", "L"], ["p2", "R"]].forEach(function (side) {
+            for (var i = 1; i <= 4; i++) {
+                var row = document.querySelector("#" + side[0] + " .move" + i);
+                var result = document.getElementById("resultDamage" + side[1] + i);
+                if (!row || !result) continue;
+                var move = row.querySelector("select.move-selector").value;
+                var none = !move || move === "(No Move)";
+                var type = row.querySelector("select.move-type");
+                setTypeClass(row.querySelector(".select2-container.move-selector .select2-choice"), none ? "" : type.value);
+                setTypeClass(type, none ? "" : type.value);
+                var cell = row.querySelector(".rr-move-dmg");
+                if (!cell) {
+                    cell = document.createElement("span");
+                    cell.className = "rr-move-dmg";
+                    row.appendChild(cell);
+                }
+                // "24.1 - 29% (8.2 - 10.1% healed)"
+                var parts = none ? null : /^([^(]*?)\s*(?:\((.*)\))?$/.exec(result.textContent.trim());
+                var html = parts && /\d/.test(parts[1]) ? "<b>" + escapeHtml(parts[1]) + "</b>" +
+                    (parts[2] ? "<small>" + escapeHtml(parts[2]) + "</small>" : "") : "";
+                if (cell.innerHTML !== html) cell.innerHTML = html;
+                cell.classList.toggle("rr-zero", Boolean(parts) && /^0( - 0)?%$/.test(parts[1]));
+            }
+        });
+    }
+
+    var resultsBar = document.querySelector(".move-result-group");
+    if (resultsBar) {
+        new MutationObserver(updateMoveRows).observe(resultsBar, { childList: true, characterData: true, subtree: true });
+    }
+
+    function damageTip(cell) {
+        var row = cell.closest(".move1, .move2, .move3, .move4");
+        var results = window.damageResults && window.damageResults[cell.closest("#p1") ? 0 : 1];
+        var result = results && results[/\bmove([1-4])\b/.exec(row.className)[1] - 1];
+        try {
+            return escapeHtml(result.kochance().text || "");
+        } catch (error) {
+            return ""; // the move does no damage
+        }
+    }
+
+    // The Gen 5 UI can be switched on and off without a reload.
+    var gen5 = document.documentElement.classList.contains("gen5ui");
+    new MutationObserver(function () {
+        var now = document.documentElement.classList.contains("gen5ui");
+        if (now === gen5) return;
+        gen5 = now;
+        scheduleUpdate();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
+    // The page background follows these (css/rr_helper.css).
+    function updateField() {
+        var weather = document.querySelector("input[name='weather']:checked");
+        var terrain = document.querySelector("input[name='terrain']:checked");
+        var gravity = document.getElementById("gravity");
+        var state = {
+            weather: weather && weather.value ? weather.id : null,
+            terrain: terrain ? terrain.id : null,
+            gravity: gravity && gravity.checked ? "" : null
+        };
+        Object.keys(state).forEach(function (name) {
+            var attribute = "data-rr-" + name;
+            if (state[name] === null) document.documentElement.removeAttribute(attribute);
+            else if (document.documentElement.getAttribute(attribute) !== state[name]) {
+                document.documentElement.setAttribute(attribute, state[name]);
+            }
+        });
+    }
+
+    var updateTimer;
+    function scheduleUpdate() {
+        clearTimeout(updateTimer);
+        updateTimer = setTimeout(function () {
+            upgradeAbilitySelects();
+            syncAbilityLabels();
+            updateWeaknesses($("#p1"));
+            updateWeaknesses($("#p2"));
+            updateMoveRows();
+            updateField();
+        }, 30);
+    }
+
+    // ---------- Tooltips ----------
+    // Major bosses in story order; a place's stage says how many of them come before it.
+    var BOSSES = ["Brock", "Archer (1st battle)", "Misty", "Lt. Surge", "Erika", "Giovanni (1st battle)",
+        "Archer (2nd battle)", "Giovanni (2nd battle)", "Sabrina", "Koga", "May", "Blaine", "Archer (3rd battle)",
+        "Giovanni (3rd battle)", "Clair", "Brendan", "the Elite Four"];
+
+    function placeRows(places) {
+        return (places || []).map(function (place) {
+            return "<div class='rr-tip-place'>" + escapeHtml(place[0] + ({ shop: " (shop)", hidden: " (hidden item)" }[place[2]] || "")) +
+                "<span>" + escapeHtml(place[1] ? "after " + BOSSES[place[1] - 1] : "from the start") + "</span></div>";
+        }).join("");
+    }
+
+    function whereToGet(name) {
+        var html = "";
+        var tm = tmByMove.get(key(name));
+        if (tm !== undefined) {
+            var owned = ownsTm(tm);
+            html += "<div class='rr-tip-where'><b>" + tmLabel(tm) + "</b>" + (owned === null ? "" : owned ?
+                "<span class='rr-owned'>\u2713 You have it</span>" : "<span class='rr-missing'>Not in your bag</span>") + "</div>" +
+                (placeRows(dex.places.tm[tm]) || "<div class='rr-tip-place'>The dex lists no location.</div>");
+        }
+        var tutor = tutorByMove.get(key(name));
+        if (tutor !== undefined) {
+            html += "<div class='rr-tip-where'><b>Move tutor</b></div>" + placeRows(dex.places.tutor[tutor]);
+        }
+        return html;
+    }
+
+    function moveTip(name) {
+        if (!name || name === "(No Move)") return "";
+        var move = findMove(name);
+        var calcMove = moves[name];
+        if (!move && !calcMove) return "";
+        var type = calcMove && calcMove.type || move && move[2];
+        var facts = [];
+        if (move) {
+            facts.push(CATEGORIES[move[8]]);
+            if (move[8] !== 2) facts.push("Power " + (move[3] > 1 ? move[3] : "varies"));
+            facts.push(move[4] ? "Accuracy " + move[4] + "%" : "Never misses", "PP " + move[5]);
+            if (move[6]) facts.push("Priority " + (move[6] > 0 ? "+" : "") + move[6]);
+            if (move[7] > 0 && move[7] < 100) facts.push("Effect chance " + move[7] + "%");
+        } else {
+            facts.push(calcMove.category || "Status");
+            if (calcMove.bp) facts.push("Power " + calcMove.bp);
+        }
+        return "<div class='rr-tip-title'>" + escapeHtml(name) + (type ? typeChip(type) : "") + "</div>" +
+            "<div class='rr-tip-facts'>" + escapeHtml(facts.filter(Boolean).join(" · ")) + "</div>" +
+            "<div>" + escapeHtml(move ? move[1] : "This move isn't in the Radical Red dex.") + "</div>" + whereToGet(name);
+    }
+
+    function abilityTip(name) {
+        if (!name) return "";
+        var ability = abilitiesByName.get(key(name));
+        return "<div class='rr-tip-title'>" + escapeHtml(name) + "</div><div>" +
+            escapeHtml(ability ? ability[1] : "This ability isn't in the Radical Red dex.") + "</div>";
+    }
+
+    function itemTip(name) {
+        if (!name) return "";
+        return "<div class='rr-tip-title'>" + escapeHtml(name) + "</div><div>" +
+            escapeHtml(itemsByName.get(key(name)) || "This item isn't in the Radical Red dex.") + "</div>";
+    }
+
+    function findOpponent(setId) {
+        var name = speciesOfSet(setId);
+        var set = setdex[name] && setdex[name][setId.slice(name.length + 2, -1)];
+        var mon = pokedex[name];
+        return set && mon ? { name: name, set: set, mon: mon } : null;
+    }
+
+    // The types line under each Pokémon in the opponent's team preview. Its matchups are in the hover tooltip.
+    function cardTypes(setId) {
+        var opponent = findOpponent(setId);
+        if (!opponent) return "";
+        return "<div class='rr-card-types'>" + opponent.mon.types.filter(Boolean).map(function (type) {
+            return typeChip(type);
+        }).join("") + "</div>";
+    }
+
+    function opponentTip(setId) {
+        var opponent = findOpponent(setId);
+        if (!opponent) return "";
+        var name = opponent.name, set = opponent.set, mon = opponent.mon;
+        return "<div class='rr-tip-title'>" + escapeHtml(name) + mon.types.filter(Boolean).map(function (type) { return typeChip(type); }).join("") + "</div>" +
+            "<div class='rr-tip-facts'>" + escapeHtml([set.ability, set.item].filter(Boolean).join(" · ")) + "</div>" +
+            matchupRows(matchups(mon.types, set.ability, set.item));
+    }
+
+    // Returns {element, html} for whatever the pointer is on, or null.
+    function tipFor(target) {
+        var element = target.closest(".select2-results li.select2-result-selectable");
+        if (element) {
+            var data = $(element).data("select2-data");
+            var owner = data && data.element && $(data.element).closest("select");
+            if (!owner || !owner.length) return null;
+            if (owner.is(".move-selector")) return { element: element, html: moveTip(data.id) };
+            return owner.is(".ability") ? { element: element, html: abilityTip(data.id) } : null;
+        }
+        element = target.closest(".select2-container");
+        if (element && $(element).closest("#p1, #p2").length) {
+            var select = $(element).next("select");
+            if (select.is(".move-selector")) return { element: element, html: moveTip(select.val()) };
+            return select.is(".ability") ? { element: element, html: abilityTip(select.val()) } : null;
+        }
+        element = target.closest("#p1 select.item, #p2 select.item");
+        if (element) return { element: element, html: itemTip(element.value) };
+        element = target.closest(".rr-move-dmg");
+        if (element) return { element: element, html: damageTip(element) };
+        element = target.closest(".g5-itembtn"); // the Gen 5 UI's stand-in for the item list
+        if (element) {
+            element.removeAttribute("title"); // or the browser shows the bare name on top; aria-label still has it
+            return { element: element, html: itemTip($(element).closest("#p1, #p2").find("select.item").val()) };
+        }
+        element = target.closest(".opposing .trainer-pok-item");
+        if (element) {
+            var holder = findOpponent($(element).siblings(".trainer-pok.right-side").attr("data-id") || "");
+            return holder ? { element: element, html: itemTip(holder.set.item) } : null;
+        }
+        element = target.closest("label[for^='resultMove']");
+        if (element) return { element: element, html: moveTip($(element).text().trim()) };
+        element = target.closest(".trainer-pok.right-side");
+        if (element) return { element: element, html: opponentTip(element.getAttribute("data-id") || "") };
+        return null;
+    }
+
+    var tip = $("<div id='rr-tip' role='tooltip'></div>").appendTo(document.body);
+    var tipElement = null;
+
+    function hideTip() {
+        tipElement = null;
+        tip.hide();
+    }
+
+    function showTip(found) {
+        tipElement = found.element;
+        tip.html(found.html).css({ left: 0, top: 0 }).show();
+        var rect = found.element.getBoundingClientRect();
+        var width = tip.outerWidth();
+        var height = tip.outerHeight();
+        var left, top;
+        if (found.element.tagName === "LI") {
+            // Beside the open list, so the tooltip doesn't cover the next choices.
+            left = rect.right + 14 + width <= window.innerWidth ? rect.right + 14 : rect.left - width - 14;
+            top = rect.top;
+        } else {
+            left = rect.left;
+            top = rect.top - height - 8;
+            if (top < 8) top = rect.bottom + 8;
+        }
+        tip.css({
+            left: Math.max(8, Math.min(left, window.innerWidth - width - 8)),
+            top: Math.max(8, Math.min(top, window.innerHeight - height - 8))
+        });
+    }
+
+    document.addEventListener("mouseover", function (event) {
+        var found = event.target.closest ? tipFor(event.target) : null;
+        if (!found || !found.html) hideTip();
+        else if (found.element !== tipElement) showTip(found);
+    });
+    document.addEventListener("scroll", hideTip, true);
+    document.addEventListener("mousedown", hideTip, true);
+
+    // ---------- Missing pictures ----------
+    // The calculator asks for some pictures by a name their file doesn't have. When one fails to load, this tries the
+    // file's real name, then the dex's own picture (img/rr/, made by rr_helper/build_sprites.js).
+    var BATTLE_SPRITES = {
+        aegislashboth: "aegislash", alcremiemega: "alcremie-gmax", basculinbluestriped: "basculin-bluestriped",
+        chienpao: "chienpao", dudunsparcethreesegment: "dudunsparce-threesegment", duraludonmega: "duraludon-gmax",
+        flabebe: "flabebe", greninjabond: "greninja", hakamoo: "hakamoo", necrozmadawnwings: "necrozma-dawnwings",
+        necrozmaduskmane: "necrozma-duskmane", ogerponcornerstonetera: "ogerpon-cornerstonetera",
+        ogerponhearthflametera: "ogerpon-hearthflametera", ogerpontealtera: "ogerpon-tealtera",
+        ogerponwellspringtera: "ogerpon-wellspringtera", sizzlipedesevii: "sizzlipedie-sevii",
+        toxtricitylowkey: "toxtricity-lowkey", toxtricitymega: "toxtricity-gmax", typenull: "typenull",
+        zebstrikasevii: "zebrastrika-sevii", zygarde10: "zygarde-10"
+    };
+    var ICONS = {
+        aegislashboth: "aegislash", alcremiemega: "alcremie-gmax", duraludonmega: "duraludon-gmax",
+        greninjabond: "greninja", jellicentf: "jellicent", mimikyubusted: "mimikyu", mimikyubustedtotem: "mimikyu",
+        sizzlipedesevii: "sizzlipedie-sevii", zebstrikasevii: "zebrastrika-sevii"
+    };
+    var ITEMS = {
+        aerodactlite: "aerodactylite", blastoisnite: "blastoisinite", charzarditex: "charizardite_x",
+        charzarditey: "charizardite_y", houndoomnite: "houndoominite", kangaskanite: "kangaskhanite"
+    };
+
+    function pictureFor(src) {
+        var match = /\/img\/(front|back|pokesprite|items)\/([^\/?#]+)\.(?:gif|png)$/.exec(src);
+        if (!match) return "";
+        var name = match[2];
+        try {
+            name = decodeURIComponent(name);
+        } catch (error) { /* "zygarde-10%" */ }
+        name = key(name);
+        var folder = match[1];
+        var known = (folder === "items" ? ITEMS : folder === "pokesprite" ? ICONS : BATTLE_SPRITES)[name];
+        if (known) return "./img/" + folder + "/" + known + (/^(front|back)$/.test(folder) ? ".gif" : ".png");
+        return "./img/rr/" + (folder === "pokesprite" ? "front" : folder) + "/" + name + ".png";
+    }
+
+    function replacePicture(img) {
+        var src = img.getAttribute("src") || "";
+        var next = pictureFor(src);
+        if (!next || next === src || img.getAttribute("data-rr-tried") === src) return false;
+        img.setAttribute("data-rr-tried", next);
+        img.setAttribute("src", next);
+        return true;
+    }
+
+    document.addEventListener("error", function (event) {
+        var img = event.target;
+        // The Gen 5 UI's own handler would swap the picture for the item's initials.
+        if (img && img.tagName === "IMG" && replacePicture(img)) event.stopPropagation();
+    }, true);
+    Array.from(document.images).forEach(function (img) {
+        if (img.complete && !img.naturalWidth) replacePicture(img);
+    });
+
+    // ---------- Wiring ----------
+    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper20'>").appendTo(document.head);
+    $(document)
+        .on("select2-opening", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { addSuggestions(this); })
+        .on("select2-close", hideTip)
+        // As a native ability list did through its own change event.
+        .on("select2-selected", ABILITY_SELECTS, function () {
+            if (typeof refresh_next_in === "function") refresh_next_in();
+        })
+        .on("change keyup recalc", "#p1, #p2, .gen, #inverse", scheduleUpdate)
+        // Anything clicked or changed can set the field: its buttons, an ability, a trainer's starting weather.
+        .on("change click", function () { setTimeout(updateField, 0); });
+    $(scheduleUpdate);
+
+    window.rrHelper = {
+        setSaveInfo: setSaveInfo,
+        learnableMoves: learnableMoves,
+        possibleAbilities: possibleAbilities,
+        matchups: matchups,
+        pictureFor: pictureFor,
+        cardTypes: cardTypes
+    };
+})();
