@@ -103,11 +103,11 @@
     color: #bdbdbd;
 }
 
-.rr-drop .select2-result-label {
+.select2-results .select2-result-label {
     display: flow-root;
 }
 
-.rr-drop .rr-source {
+.select2-results .rr-source {
     float: right;
     margin-left: 16px;
     font-size: 12px;

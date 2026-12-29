@@ -233,7 +233,6 @@
         instance.opts.rrSuggestions = true;
         instance.opts.sortResults = function (results) { return groupResults(select, results); };
         instance.opts.formatResult = formatResult;
-        instance.dropdown.addClass("rr-drop");
     }
 
     // The native ability list can't show tooltips or sources, so it becomes the same kind of picker as the moves.
@@ -645,7 +644,7 @@
     });
 
     // ---------- Wiring ----------
-    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper20'>").appendTo(document.head);
+    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper21'>").appendTo(document.head);
     $(document)
         .on("select2-opening", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { addSuggestions(this); })
         .on("select2-close", hideTip)
