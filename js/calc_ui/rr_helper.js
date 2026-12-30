@@ -195,7 +195,13 @@
         });
     }
 
-    // [{name, damage}] of the given moves that could knock out the Pokémon on the other side, strongest first.
+    // Lowest roll, counting every hit as getMaximumResultDamage does.
+    function minimumDamage(result, most) {
+        return most && result.range()[0] * (most / result.range()[1]);
+    }
+
+    // [{name, damage, sure}] of the given moves that could knock out the Pokémon on the other side, strongest first. "sure" ones do
+    // so on every roll.
     function possibleKos(panel, names) {
         if (!damageResults) return [];
         var side = panel.is("#p1") ? 0 : 1;
@@ -212,7 +218,7 @@
             names.slice(i, i + 4).forEach(function (name, n) {
                 var most = getMaximumResultDamage(results[n]);
                 if (most <= hpLeft * KO_SHARE) return;
-                found.push({ name: name, most: most, damage: results[n].moveDesc("%").replace(/\s*\(.*/, "") });
+                found.push({ name: name, most: most, sure: minimumDamage(results[n], most) >= hpLeft, damage: results[n].moveDesc("%").replace(/\s*\(.*/, "") });
             });
         }
         return found.sort(function (a, b) { return b.most - a.most; });
@@ -265,7 +271,7 @@
             }
             openKos.forEach(function (ko) {
                 var match = suggested.find(function (result) { return result.id === ko.name; });
-                if (match) kos.push(Object.assign({}, match, { rrSource: ko.damage + " \u00b7 " + match.rrSource }));
+                if (match) kos.push(Object.assign({}, match, { rrSource: match.rrSource, rrKo: ko }));
             });
         }
         var title = isMove ? species + " can learn" + (saveInfo && saveInfo.randomLearnset ? " (your save)" : "") :
@@ -280,7 +286,10 @@
 
     function formatResult(result, label, query, escapeMarkup) {
         var text = $.fn.select2.defaults.formatResult(result, label, query, escapeMarkup);
-        return result.rrSource ? text + "<span class='rr-source'>" + escapeHtml(result.rrSource) + "</span>" : text;
+        if (!result.rrSource) return text;
+        var ko = result.rrKo;
+        var damage = ko ? "<b" + (ko.sure ? " class='rr-sure-ko'" : "") + ">" + escapeHtml(ko.damage) + "</b> \u00b7 " : "";
+        return text + "<span class='rr-source'>" + damage + escapeHtml(result.rrSource) + "</span>";
     }
 
     function addSuggestions(select) {
@@ -700,7 +709,7 @@
             if (name === "(No Move)") return "";
             var most = getMaximumResultDamage(result);
             var hp = result.defender.curHP();
-            var least = most && result.range()[0] * (most / result.range()[1]);
+            var least = minimumDamage(result, most);
             var ko = !most ? "" : least >= hp ? " class='rr-ko'" : most >= hp ? " class='rr-maybe-ko'" : "";
             return "<span>" + escapeHtml(name) + "</span><b" + ko + ">" +
                 (most ? escapeHtml(result.moveDesc("%").replace(/\s*\(.*/, "")) : "\u2013") + "</b>";
@@ -861,7 +870,7 @@
     });
 
     // ---------- Wiring ----------
-    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper41'>").appendTo(document.head);
+    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper42'>").appendTo(document.head);
     $(document)
         .on("select2-opening", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { prepareList(this); })
         .on("select2-open", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { finishList(this); })

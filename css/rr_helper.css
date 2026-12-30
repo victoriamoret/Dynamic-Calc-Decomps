@@ -147,7 +147,18 @@
     margin-left: 16px;
     font-size: 12px;
     line-height: 20px;
-    opacity: 0.75;
+    color: color-mix(in srgb, currentColor 75%, transparent);
+}
+
+.select2-results .rr-source b { font-weight: normal; }
+
+/* Knocks out even on the lowest roll. */
+.select2-results .rr-source .rr-sure-ko {
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: #c62828;
+    color: #fff;
+    font-weight: bold;
 }
 
 .rr-card-types {

@@ -17,7 +17,7 @@ A fork of [hzla/Dynamic-Calc-Decomps](https://github.com/hzla/Dynamic-Calc-Decom
 
 ### Moves and abilities
 - The move dropdown suggests the moves a Pokémon can learn: level-up, TM, tutor and egg moves
-- Learnable moves that could knock out the other Pokémon in one hit (highest roll above 90% of its remaining HP) are repeated on top under "Possible 1HKO", with their damage
+- Learnable moves that could knock out the other Pokémon in one hit (highest roll above 90% of its remaining HP) are repeated on top under "Possible 1HKO", with their damage; the ones that knock out on every roll are marked in red
 - TM tooltips say where the TM is found, and moves whose TM you own are marked once your save is loaded
 - The ability dropdown suggests the abilities a Pokémon can have, including randomised abilities worked out from your save
 - Randomised learnsets are supported too, but not yet tested on a real save that uses them
