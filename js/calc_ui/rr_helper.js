@@ -653,6 +653,12 @@
         var opponent = findOpponent(setId);
         if (setId === $("#p2 input.set-selector").val()) return damageResults;
         var foe = createPokemon(setId);
+        if (!settings.hasEvs) { // the panel then leaves out the trainer's EVs, but createPokemon doesn't
+            var health = foe.curHP() / foe.maxHP();
+            Object.keys(foe.evs).forEach(function (stat) { foe.evs[stat] = 0; });
+            foe = foe.clone(); // works out the stats again
+            foe.originalCurHP = Math.max(1, Math.round(foe.maxHP() * health));
+        }
         // Some trainers' abilities are misspelled; the opponent's panel then uses the species' own.
         var listed = Array.from($("#p2 select.ability")[0].options).some(function (option) { return option.value === foe.ability; });
         if (!listed && opponent.mon.abilities) foe.ability = opponent.mon.abilities[0] || foe.ability;
@@ -855,7 +861,7 @@
     });
 
     // ---------- Wiring ----------
-    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper40'>").appendTo(document.head);
+    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper41'>").appendTo(document.head);
     $(document)
         .on("select2-opening", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { prepareList(this); })
         .on("select2-open", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { finishList(this); })
