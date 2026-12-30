@@ -8,35 +8,54 @@ A fork of [hzla/Dynamic-Calc-Decomps](https://github.com/hzla/Dynamic-Calc-Decom
 
 **[Open the Radical Red calculator](https://victoriamoret.github.io/Dynamic-Calc-Decomps/?data=ced457ba9aa55731616c&dmgGen=8&gen=8&types=6&evs=0&view=calculator)**
 
-### Pokémon details
-- Weaknesses, resistances and immunities on both your Pokémon and the opponent's
-- Types on the enemy team overview cards
-- Tooltips that explain moves, abilities and held items
-- Hovering an opponent's team card also shows the damage both ways against your current Pokémon, without switching
-- Imposter also copies the target's types, weight and ability, not only its stats and moves, and its weaknesses are shown accordingly
+Everything below works in both the classic and the Gen 5 look.
 
-### Moves and abilities
-- The move dropdown suggests the moves a Pokémon can learn: level-up, TM, tutor and egg moves
-- Learnable moves that could knock out the other Pokémon in one hit (highest roll above 90% of its remaining HP) are repeated on top under "Possible 1HKO", with their damage; the ones that knock out on every roll are marked in red
-- TM tooltips say where the TM is found, and moves whose TM you own are marked once your save is loaded
-- The ability dropdown suggests the abilities a Pokémon can have, including randomised abilities worked out from your save
-- Randomised learnsets are supported too, but not yet tested on a real save that uses them
+### Pokémon details
+- Weaknesses, resistances and immunities on both your Pokémon and the opponent's, counting abilities such as Levitate and items such as Air Balloon
+- Types on the opponent's team cards
+- Tooltips that explain moves, abilities and held items
+
+### Damage preview on the opponent's team
+Hover a Pokémon in the opponent's team to see, without switching:
+- its types, ability, item, weaknesses and resistances
+- the damage your current Pokémon's moves do to it, and the damage its moves do to yours. Red knocks out on every roll, orange only on a high one
+
+The preview counts the weather or terrain the opponent's ability would bring, and follows the calculator's EV setting.
+
+### Moves
+- The move list suggests the moves a Pokémon can learn: level-up, TM, tutor and egg moves
+- **Possible 1HKO**, on top of the list, repeats the learnable moves whose highest roll does more than 90% of the target's remaining HP. The ones that knock out on every roll are marked in red
+- TM tooltips say where the TM is found and how far into the game. Once your save is loaded, moves whose TM you own get a ✓
+- The move and ability lists are bigger, and never taller than the window
 - In the classic look, move rows show the type colour, type label and damage, like the Gen 5 look
 
+### Randomised saves
+- The ability list suggests the abilities a Pokémon can have, including randomised ones worked out from your save
+- Randomised learnsets are supported too, but not yet tested on a real save that uses them
+
 ### Weather and terrain
-- The page background follows the active weather, terrain and gravity. With weather and terrain together, the page is split diagonally
-- Each terrain has its own pattern, and labels in the corners name the active weather and terrain
-- Terrain abilities such as Electric Surge set their terrain on your side too
+- The page background follows the active weather, terrain and gravity. With weather and terrain together, it is split diagonally by a bright line
+- Each terrain has its own pattern: bolts, grass, fairies or rings. Labels name the active weather and terrain
+- Terrain abilities such as Electric Surge now set their terrain, on both sides
 - Switching your Pokémon clears what its ability set. Weather and terrain you clicked stay until you remove them
 
 ### Fixes
+- Imposter (Ditto) also copies the target's types, weight and ability, not only its stats and moves. Its weaknesses are those of the Pokémon it copies
 - Missing Pokémon and item pictures filled in
 - Damage percentages no longer lose a zero in narrow windows (130% was shown as 13%)
 - The original site's analytics are removed
 
 ### Good to know
 - Opponents' abilities come from the standard trainer data, not from a randomised save
+- Once Ditto is on the field, its move rows still say Transform, though the damage uses the copied moves
+- Knock-out colours only look at damage, not at accuracy or items such as Focus Sash
 - Your save is read in your browser
+
+### For developers
+- `js/calc_ui/rr_helper.js` and `css/rr_helper.css` hold most of the additions. They load only for Radical Red
+- `python3 rr_helper/serve.py` runs the calculator locally
+- `rr_helper/build_data.js` rebuilds the move, ability, item and TM data, and `rr_helper/build_sprites.js` the added pictures, both from the Radical Red Pokédex. Each file says how to run it
+- After changing a script or stylesheet, raise the `rr-helper` number in `index.html`, `js/calc_ui/calc_assets.js` and `js/calc_ui/rr_helper.js`, so browsers load the new version
 
 ### Credits
 - Calculator by [hzla](https://github.com/hzla/Dynamic-Calc-Decomps)
