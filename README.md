@@ -29,6 +29,9 @@ The preview counts the weather or terrain the opponent's ability would bring, an
 - The move and ability lists are bigger, and never taller than the window
 - In the classic look, move rows show the type colour, type label and damage, like the Gen 5 look
 
+### Your box
+- A second search under the box's search bar: pick any move, with autocomplete, and the Pokémon that know it or can learn it are highlighted and counted. Two checkboxes, remembered across reloads, set whether egg moves (off by default) and tutor moves (on by default) count. With both searches filled in, only Pokémon matching both are highlighted
+
 ### Randomised saves
 - The ability list suggests the abilities a Pokémon can have, including randomised ones worked out from your save
 - Randomised learnsets are supported too, but not yet tested on a real save that uses them

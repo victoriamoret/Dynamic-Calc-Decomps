@@ -746,7 +746,7 @@
             var data = $(element).data("select2-data");
             var owner = data && data.element && $(data.element).closest("select");
             if (!owner || !owner.length) return null;
-            if (owner.is(".move-selector")) return { element: element, html: moveTip(data.id) };
+            if (owner.is(".move-selector, " + BOX_MOVE)) return { element: element, html: moveTip(data.id) };
             return owner.is(".ability") ? { element: element, html: abilityTip(data.id) } : null;
         }
         element = target.closest(".select2-container");
@@ -869,8 +869,100 @@
         if (img.complete && !img.naturalWidth) replacePicture(img);
     });
 
+    // ---------- Box search by move ----------
+    // A second search under the box's own: pick a move and the Pokémon that know or can learn it are highlighted, as the
+    // box's search does. With both filled in, only those that match both stay highlighted.
+    var BOX_MOVE = "#rr-box-move";
+    var BOX_SOURCES_KEY = "rrBoxMoveSources";
+    // The kinds of moves with a checkbox, by their name in learnableMoves; the choice is kept across reloads.
+    var boxSources = { Egg: false, Tutor: true };
+    try {
+        Object.assign(boxSources, JSON.parse(localStorage.getItem(BOX_SOURCES_KEY)));
+    } catch (error) {
+        console.warn("Could not read the box search's settings.", error);
+    }
+
+    function addBoxMoveSearch() {
+        var names = new Map();
+        Object.keys(moves).forEach(function (name) { if (name !== "(No Move)") names.set(key(name), name); });
+        Object.keys(dex.species).forEach(function (id) { // some learnable moves are unknown to the calculator
+            var mon = dex.species[id];
+            mon.l.map(function (entry) { return entry[0]; }).concat(mon.e).forEach(addDexMove);
+        });
+        Object.values(dex.tmMoves).concat(Object.values(dex.tutorMoves)).forEach(addDexMove);
+        function addDexMove(id) {
+            var name = dex.moves[id] && dex.moves[id][0];
+            if (name && !names.has(key(name))) names.set(key(name), name);
+        }
+        var options = Array.from(names.values()).sort(function (a, b) { return a.localeCompare(b); }).map(function (name) {
+            return "<option>" + escapeHtml(name) + "</option>";
+        }).join("");
+        var checkboxes = Object.keys(boxSources).map(function (source) {
+            return "<label><input type='checkbox' value='" + source + "'" + (boxSources[source] ? " checked" : "") +
+                "> Include " + source.toLowerCase() + " moves</label>";
+        }).join("");
+        $("<div id='rr-box-search'><select id='rr-box-move' aria-label='Search your box by move'><option></option>" + options +
+            "</select><div id='rr-box-sources'>" + checkboxes + "</div><span id='rr-box-count' role='status'></span></div>").insertAfter("#search-row");
+        $(BOX_MOVE).select2({
+            placeholder: "Who can learn this move?",
+            allowClear: true,
+            dropdownCss: function () { return placeList($(BOX_MOVE).data("select2")); },
+            matcher: function (term, text) { return (" " + text.toUpperCase()).indexOf(" " + term.toUpperCase()) >= 0; }
+        });
+    }
+
+    // A move the Pokémon already knows always counts; one it could learn, if any way to learn it isn't unticked.
+    function knowsOrLearns(setId, move) {
+        var species = speciesOfSet(setId);
+        var set = (setdex[species] || {})["My Box"];
+        return (set && set.moves || []).concat(learnableMoves(species).filter(function (entry) {
+            return entry.source.split(", ").some(function (source) { return boxSources[source] !== false; });
+        }).map(function (entry) { return entry.name; }))
+            .some(function (name) { return key(name) === move; });
+    }
+
+    // Runs after filter_box (player_box.js), which highlights what the box's own search matches.
+    function highlightLearners() {
+        var move = key($(BOX_MOVE).val());
+        $("#rr-box-count").empty();
+        if (!move) return;
+        var count = 0;
+        var search = $("#search-box").val().trim().toLowerCase();
+        var searching = search.length > 1 || getBoxStatSearchThreshold(search) != null;
+        $(".player-poks .box-sort-card, .player-megas .box-sort-card").each(function () {
+            var icon = $(this).find(".trainer-pok.left-side");
+            var match = (!searching || icon.hasClass("active")) && knowsOrLearns(this.getAttribute("data-set-id"), move);
+            icon.toggleClass("active", match);
+            if (match && this.style.display !== "none") count++;
+        });
+        $("#rr-box-count").text(count + (searching ? " match both" : " can learn it"));
+    }
+
+    if ($("#search-row").length) {
+        addBoxMoveSearch();
+        var filterBox = window.filter_box;
+        window.filter_box = function () {
+            filterBox.apply(this, arguments);
+            highlightLearners();
+        };
+        $(document)
+            .on("change", BOX_MOVE, function () { window.filter_box(); })
+            .on("change", "#rr-box-sources input", function () {
+                boxSources[this.value] = this.checked;
+                try {
+                    localStorage.setItem(BOX_SOURCES_KEY, JSON.stringify(boxSources));
+                } catch (error) {
+                    console.warn("Could not store the box search's settings.", error);
+                }
+                window.filter_box();
+            })
+            // Typing in the box's search calls the original function directly.
+            .on("input", "#search-box", function () { setTimeout(highlightLearners, 0); });
+        window.filter_box();
+    }
+
     // ---------- Wiring ----------
-    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper42'>").appendTo(document.head);
+    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper56'>").appendTo(document.head);
     $(document)
         .on("select2-opening", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { prepareList(this); })
         .on("select2-open", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { finishList(this); })

@@ -534,3 +534,121 @@ html.gen5ui:is([data-rr-weather], [data-rr-terrain], [data-rr-gravity]) #calcula
 html.gen5ui:is([data-rr-weather], [data-rr-terrain], [data-rr-gravity]) #calculator-view .mobile-side-panel {
     background-color: rgba(40, 40, 40, 0.75);
 }
+
+/* ---------- Box search by move ---------- */
+#rr-box-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-top: 8px;
+    padding: 0 10px;
+}
+
+/* Shown and hidden with the box's own search row. */
+#search-row:not([style*="flex"]) + #rr-box-search { display: none; }
+
+#rr-box-search .select2-container {
+    flex: 1 1 160px;
+    min-width: 0;
+    max-width: 460px;
+}
+
+#calculator-view #rr-box-search .select2-choice { margin: 0; padding: 0; }
+
+/* On a line of its own, right above the box. */
+#rr-box-count {
+    flex: 0 0 100%;
+    font-size: 13px;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+#rr-box-count:empty { display: none; }
+
+#rr-box-sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+}
+
+#calculator-view #rr-box-sources label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: auto;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+#calculator-view #rr-box-sources input { flex: none; margin: 0; }
+
+html.gen5ui #calculator-view #rr-box-search .select2-choice {
+    height: 30px !important;
+    padding-left: 8px;
+    font-size: 13px !important;
+    line-height: 26px !important;
+}
+
+html.gen5ui #calculator-view #rr-box-search .select2-chosen {
+    font-size: inherit !important;
+    line-height: inherit !important;
+}
+
+html.gen5ui #calculator-view #rr-box-search {
+    margin: 0 0 6px;
+    padding: 0 2px; /* the search bar above has a 2px margin */
+}
+
+html.gen5ui #calculator-view #rr-box-search .select2-container { max-width: none; }
+
+/* The classic look sizes its lists for the set picker. */
+html:not(.gen5ui) #rr-box-search .select2-choice {
+    height: 28px;
+    font-size: 16px;
+    line-height: 26px;
+}
+
+html:not(.gen5ui) #rr-box-search { padding: 0 12px; }
+
+html:not(.gen5ui) #rr-box-search .select2-choice > .select2-chosen {
+    box-sizing: border-box;
+    width: 100%;
+    height: 28px;
+    margin: 0;
+    padding: 0 40px 0 10px;
+    border: 1px solid rgb(118, 118, 118);
+    border-radius: 2px;
+}
+
+/* Below 1280px the two-column Gen 5 layout has an empty row above the stats, which the search row fell into. */
+html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row { grid-row: 11; }
+html.gen5ui.g5-band #calculator-view .player-panel-content > #rr-box-search { grid-row: 12; }
+html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row ~ .trainer-poks { grid-row: 13; }
+html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row ~ .player-megas-wrapper { grid-row: 14; }
+html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row ~ #tooltip { grid-row: 15; }
+html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row ~ #box-damage-tooltip { grid-row: 16; }
+html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row ~ #player-poks-filter { grid-row: 17; }
+
+@media (max-width: 960px) {
+    html.gen5ui #calculator-view #rr-box-search { margin: 4px 0 6px; padding: 0 10px; }
+}
+
+/* The count starts where the dropdown's text does; so do the checkboxes when they sit on a line of their own. */
+#rr-box-count { box-sizing: border-box; padding-left: 10px; }
+
+@media (max-width: 1160px) {
+    html.gen5ui #rr-box-sources { padding-left: 10px; }
+}
+
+@media (max-width: 1640px) {
+    html:not(.gen5ui) #rr-box-sources { padding-left: 10px; }
+}
+
+@media (max-width: 480px) {
+    #rr-box-count, #rr-box-search #rr-box-sources { padding-left: 0; }
+    #calculator-view #rr-box-sources label { font-size: 12px; }
+}
