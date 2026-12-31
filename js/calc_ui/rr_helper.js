@@ -875,7 +875,7 @@
     var BOX_MOVE = "#rr-box-move";
     var BOX_SOURCES_KEY = "rrBoxMoveSources";
     // The kinds of moves with a checkbox, by their name in learnableMoves; the choice is kept across reloads.
-    var boxSources = { Egg: false, Tutor: true };
+    var boxSources = { Egg: true, Tutor: true };
     try {
         Object.assign(boxSources, JSON.parse(localStorage.getItem(BOX_SOURCES_KEY)));
     } catch (error) {
@@ -962,7 +962,7 @@
     }
 
     // ---------- Wiring ----------
-    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper56'>").appendTo(document.head);
+    $("<link rel='stylesheet' href='./css/rr_helper.css?rr-helper57'>").appendTo(document.head);
     $(document)
         .on("select2-opening", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { prepareList(this); })
         .on("select2-open", MOVE_SELECTS + ", " + ABILITY_SELECTS, function () { finishList(this); })
