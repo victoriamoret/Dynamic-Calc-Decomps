@@ -624,14 +624,17 @@ html:not(.gen5ui) #rr-box-search .select2-choice > .select2-chosen {
     border-radius: 2px;
 }
 
-/* Below 1280px the two-column Gen 5 layout has an empty row above the stats, which the search row fell into. */
-html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row { grid-row: 11; }
-html.gen5ui.g5-band #calculator-view .player-panel-content > #rr-box-search { grid-row: 12; }
-html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row ~ .trainer-poks { grid-row: 13; }
-html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row ~ .player-megas-wrapper { grid-row: 14; }
-html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row ~ #tooltip { grid-row: 15; }
-html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row ~ #box-damage-tooltip { grid-row: 16; }
-html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row ~ #player-poks-filter { grid-row: 17; }
+/* Below 1280px the two-column Gen 5 layout has an empty row above the stats, which the search row fell into.
+   Everything below the moves needs its row here: what has none is placed after the rest. */
+html.gen5ui.g5-band #calculator-view .player-panel-content > .trainer-poks:has(> .player-party) { grid-row: 11; }
+html.gen5ui.g5-band #calculator-view .player-panel-content > .tag-partner-preview-wrapper { grid-row: 12; }
+html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row { grid-row: 13; }
+html.gen5ui.g5-band #calculator-view .player-panel-content > #rr-box-search { grid-row: 14; }
+html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row ~ .trainer-poks { grid-row: 15; }
+html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row ~ .player-megas-wrapper { grid-row: 16; }
+html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row ~ #tooltip { grid-row: 17; }
+html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row ~ #box-damage-tooltip { grid-row: 18; }
+html.gen5ui.g5-band #calculator-view .player-panel-content > #search-row ~ #player-poks-filter { grid-row: 19; }
 
 @media (max-width: 960px) {
     html.gen5ui #calculator-view #rr-box-search { margin: 4px 0 6px; padding: 0 10px; }
